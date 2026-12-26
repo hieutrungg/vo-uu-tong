@@ -4,7 +4,7 @@ import * as g from './game.ts'
 import { CASES, PROPOSAL } from './cases.ts'
 import { CHAPTERS } from './story.ts'
 import { addDuel, decode, encode, fightDuel } from './duel.ts'
-import { existsSync } from 'node:fs'
+import { existsSync, readdirSync } from 'node:fs'
 
 function seeded(seed: number): g.Rng {
   return () => {
@@ -964,6 +964,27 @@ test('tháp: khóa trước ải 3, càng lên càng khó, vượt tầng nào n
   s.tower = 200
   assert.equal(g.fightTower(s, r).result?.win, false)
   assert.equal(s.tower, 200)
+})
+
+test('tháp: địa thế từ tầng 11, một thủ lĩnh không gặp mãi một nơi, yêu ma nào cũng có tranh', () => {
+  const lands = (from: number, step = 1, n = 10) => Array.from({ length: n }, (_, i) => g.towerLand(from + i * step))
+  assert.deepEqual(new Set(lands(0)), new Set([undefined]))
+  for (const from of [10, 20, 70]) assert.equal(new Set(lands(from)).size, 10)
+  for (const boss of [14, 19]) assert.equal(new Set(lands(boss, 10, 10)).size, 10)
+  const art = new Set(readdirSync(new URL('./assets/art/', import.meta.url)))
+  for (let f = 0; f < 100; f++) for (const e of g.towerEnemies(f)) {
+    const name = `mon-${e.kind}${e.elite ? 2 : ''}-${e.element}${e.boss ? '-boss' : ''}`
+    assert.ok(art.has(`${name}.webp`) && art.has(`${name}-hurt.webp`), `tầng ${f + 1} thiếu ${name}`)
+  }
+  const kinds = (from: number, to: number) => { const out = new Set<string>(); for (let f = from; f < to; f++) for (const e of g.towerEnemies(f)) out.add(e.kind + (e.elite ? 2 : '')); return out }
+  assert.equal(kinds(0, 10).size, 3)
+  assert.equal(kinds(10, 20).size, 6)
+  assert.ok(kinds(20, 29).size === 3 && kinds(20, 29).has('golem2'))
+  const s = sect(5), r = seeded(5)
+  s.stage = g.TOWER_STAGE
+  s.team = g.autoTeam(s)
+  s.tower = 12
+  assert.equal((g.towerBout(s, r) as g.Bout<g.Fought>).land, g.towerLand(12))
 })
 
 test('bí cảnh: người đi vắng không làm việc, không ra trận, về mới có thưởng', () => {

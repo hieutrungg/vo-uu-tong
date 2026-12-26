@@ -435,7 +435,7 @@ export function createUi(host: Host) {
     tower(s) {
       if (s.stage < g.TOWER_STAGE) return ['Xuất chiến', `${tabs('tower')}${banner('bg-thap', '<h3>Tháp Trấn Yêu</h3>')}<p>Cửa tháp khóa bằng một ổ khóa và một tờ giấy: "Vượt ải ${g.TOWER_STAGE} rồi hãy quay lại".</p>`]
       const foes = g.towerEnemies(s.tower, g.hardness(s)), w = g.towerReward(s.tower)
-      return ['Xuất chiến', `${tabs('tower')}${banner('bg-thap', `${corners('bg-thap')}<h3>Tầng ${s.tower + 1}${w.rarity === null ? '' : ' (thủ lĩnh)'}</h3>`)}<p class="muted">Tháp không có tầng cuối, người xây tháp quên mất chỗ dừng. Cứ 5 tầng gặp một thủ lĩnh giữ pháp bảo.</p>
+      return ['Xuất chiến', `${tabs('tower')}${banner('bg-thap', `${corners('bg-thap')}<h3>Tầng ${s.tower + 1}${w.rarity === null ? '' : ' (thủ lĩnh)'}</h3>`)}<p class="muted">Tháp không có tầng cuối, người xây tháp quên mất chỗ dừng. Cứ 5 tầng gặp một thủ lĩnh giữ pháp bảo.</p>${landBox(g.towerLand(s.tower))}
         ${foesBox(foes)}
         <p>${foesPower(foes)} · Thưởng ${cost(w)} ${icon('pill')}${num(w.pill)} và ${num(w.exp)} tu vi mỗi người${w.rarity === null ? '' : `, một pháp bảo <b class="t${w.rarity}">${g.RARITIES[w.rarity].name}</b>`}</p>
         ${lineup(s, 'fight|tower', foes)}`]

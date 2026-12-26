@@ -1246,6 +1246,9 @@ export const TRICKS: Record<Trick, { name: string; desc: string }> = {
 const TRICK_LEVEL = 2.9
 const KIND_TRICK: Record<EnemyKind, Trick> = { beast: 'leap', ghost: 'poison', golem: 'shell', bird: 'leap', snake: 'poison', crab: 'shell' }
 export type Enemy = Fighter & { kind: EnemyKind; boss: boolean; /** Yêu ma phần hai, chỉ khác tranh */ elite: boolean }
+/** Loài thay cho loài trong ải khi công sơn và trong tháp: cùng chiêu, cùng đủ hệ nên chỉ khác tranh và tên. */
+const RAIDERS: Partial<Record<EnemyKind, EnemyKind>> = { beast: 'bird', ghost: 'snake', golem: 'crab' }
+const raid = (st: Stage): Stage => ({ ...st, boss: undefined, enemies: st.enemies.map(([kind, role, e]) => [RAIDERS[kind] ?? kind, role, e]) })
 /** hard: xem hardness */
 export const stageEnemies = (index: number, hard = 1) => spawn(STAGES[index], STAGES[index].level, hard, index >= CORE)
 function spawn(st: Stage, level: number, hard: number, elite = false): Enemy[] {
@@ -1527,7 +1530,13 @@ const towerLevel = (floor: number) => 3 + 0.2 * floor
 /** Cứ 5 tầng có một thủ lĩnh; bốn tầng thường mượn đội hình đủ năm yêu ma của ải 6 tới ải 9. */
 const towerStage = (floor: number): Stage => floor % 5 < 4 ? STAGES[5 + (floor % 5)] : floor % 10 === 9 ? STAGES[9]
   : { ...STAGES[4], enemies: [...STAGES[4].enemies, ...STAGES[5].enemies.slice(3)] } // Thạch Vương chỉ có 3 quân, thêm cho đủ 5
-export const towerEnemies = (floor: number, hard = 1) => spawn(towerStage(floor), towerLevel(floor), hard)
+/** Tầng 11 tới 20 xen kẽ loài mới. Từ tầng 21 là yêu ma bậc hai, trừ tầng của Ma Tôn vì chưa có tranh bậc hai. */
+export const towerEnemies = (floor: number, hard = 1) => {
+  const st = towerStage(floor), fresh = floor >= 10 && floor < 20 && floor % 2 === 1 && !st.boss
+  return spawn(fresh ? raid(st) : st, towerLevel(floor), hard, floor >= 20 && floor % 10 !== 9)
+}
+/** Mười tầng đầu không có địa thế. Mỗi mười tầng xoay lệch ba bước, để một thủ lĩnh không gặp mãi một địa thế. */
+export const towerLand = (floor: number): LandId | undefined => (floor < 10 ? undefined : keys(LANDS)[(floor + 3 * Math.floor(floor / 10)) % 10])
 /** Tầng thủ lĩnh tặng thêm pháp bảo, cứ 10 tầng tăng một phẩm. */
 export function towerReward(floor: number) {
   const w = stageReward(towerLevel(floor))
@@ -1536,7 +1545,7 @@ export function towerReward(floor: number) {
 export function towerBout(s: State, r: Rng = Math.random): Bout<Fought> | string {
   const index = s.tower, w = towerReward(index)
   if (s.stage < TOWER_STAGE) return `Vượt ải ${TOWER_STAGE} để mở tháp`
-  return engage(s, towerEnemies(index, hardness(s)), w, undefined, result => {
+  return engage(s, towerEnemies(index, hardness(s)), w, towerLand(index), result => {
     if (result.win) {
       s.tower++
       s.pill += w.pill
@@ -1563,10 +1572,8 @@ export const HURT = 0.5
 const SHUT = 'Yêu ma vừa phá, đang sửa'
 export const targetName = (at: Target) => (at === 'smith' ? 'Luyện Khí Phong' : at === 'market' ? 'Phường Thị' : BUILDINGS[at].name)
 const newSiege = (s: State, r: Rng): Siege => ({ at: pick(r, ['mine', 'field', 'alchemy', 'smith', ...(s.market ? ['market' as const] : [])]), left: WARN, pack: Math.floor(r() * s.stage), ids: [] })
-/** Loài đi công sơn thay cho loài trong ải: cùng chiêu, cùng đủ hệ nên chỉ khác tranh và tên. */
-const RAIDERS: Partial<Record<EnemyKind, EnemyKind>> = { beast: 'bird', ghost: 'snake', golem: 'crab' }
 /** Yếu hơn ải vừa vượt một chút; ai đã leo tháp cao thì gặp yêu ma mạnh theo tháp. */
-export const siegeFoes = (s: State, x: Siege) => spawn({ ...STAGES[x.pack], boss: undefined, enemies: STAGES[x.pack].enemies.map(([kind, role, e]) => [RAIDERS[kind] ?? kind, role, e]) }, Math.max(STAGES[s.stage - 1].level, towerLevel(s.tower) - 1) - 0.5, hardness(s))
+export const siegeFoes = (s: State, x: Siege) => spawn(raid(STAGES[x.pack]), Math.max(STAGES[s.stage - 1].level, towerLevel(s.tower) - 1) - 0.5, hardness(s))
 export const siegeReward = (s: State) => { const w = stageReward(s.stage - 1); return { stone: Math.round(w.stone / 2), ore: Math.round(w.ore / 2), exp: Math.round(w.exp / 2) } }
 /** Người đang giữ đảo, đã xếp chỗ đứng; ai bỏ đi giữa chừng thì không tính. */
 export const siegeTeam = (s: State) => lineUp((s.siege?.ids ?? []).flatMap(id => (isAway(s, id) ? [] : find(s, id) ?? [])))
