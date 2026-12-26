@@ -1,12 +1,12 @@
 import type { Drawn, Mood, Place } from './art.ts'
 
 /** a, b là hai đệ tử của người chơi; {a} và {b} trong lời thoại được thay bằng tên họ. */
-export type Who = 'ts' | 'bep' | 'a' | 'b' | 'cao' | 'ma' | 'maKim' | 'da' | 'daLua' | 'vuong' | 'sua' | 'maton' | 'maKim2' | 'ma2' | 'da2' | 'sua2' | 'than' | 'guest-chinh' | 'guest-ma'
+export type Who = 'ts' | 'bep' | 'a' | 'b' | 'cao' | 'ma' | 'maKim' | 'da' | 'daLua' | 'vuong' | 'sua' | 'maton' | 'maKim2' | 'ma2' | 'da2' | 'sua2' | 'than' | 'ung2' | 'cua2' | 'ran2' | 'long' | 'guest-chinh' | 'guest-ma' | 'spirit-long'
 export interface Line { who: Who; mood?: Mood; text?: string }
 export interface Frame { place: Place; cast: Line[]; close?: boolean; note?: string }
 export interface Chapter { title: string; frames: Frame[] }
 
-export const EXTRAS: Record<Exclude<Who, 'a' | 'b' | 'guest-chinh' | 'guest-ma'>, Drawn> = {
+export const EXTRAS: Record<Exclude<Who, 'a' | 'b' | 'guest-chinh' | 'guest-ma' | 'spirit-long'>, Drawn> = {
   ts: { look: { female: false, hair: 0, hairColor: 4, accessory: 1 }, role: 'phap', element: 'kim', mood: 'calm' },
   bep: { look: { female: false, hair: 1, hairColor: 1, accessory: 2 }, role: 'y', element: 'tho', mood: 'calm', ladle: true },
   cao: { kind: 'beast', element: 'moc', boss: false },
@@ -23,6 +23,11 @@ export const EXTRAS: Record<Exclude<Who, 'a' | 'b' | 'guest-chinh' | 'guest-ma'>
   da2: { kind: 'golem', element: 'thuy', boss: false, elite: true },
   sua2: { kind: 'beast', element: 'thuy', boss: false, elite: true },
   than: { kind: 'golem', element: 'tho', boss: true, elite: true },
+  // Phần ba: người của Long Cung; rồng con dùng tranh linh sủng spirit-long
+  ung2: { kind: 'bird', element: 'thuy', boss: false, elite: true },
+  cua2: { kind: 'crab', element: 'thuy', boss: false, elite: true },
+  ran2: { kind: 'snake', element: 'kim', boss: false, elite: true },
+  long: { kind: 'snake', element: 'thuy', boss: true, elite: true },
 }
 
 const say = (who: Who, text?: string, mood: Mood = 'calm'): Line => ({ who, text, mood })
@@ -155,5 +160,41 @@ export const CHAPTERS: Chapter[] = [
     frame('tiec', say('than', 'Tiệc phong thần mà không ai đến.'), say('ts', 'Nên bắt gà để có người đi tìm?', 'shock')),
     frame('dien', say('bep', 'Thêm hai cái bát. Một to, một rất to.', 'happy'), say('maton', 'Coi như trả nợ nhé.')),
     { ...frame('san', say('a', undefined, 'happy'), say('ts', 'Ai trông chuồng gà tối nay?', 'happy'), say('b', undefined, 'shock')), note: 'Sáng hôm sau, chuồng gà thừa ra ba quả trứng. Hết thật.' },
+  ] },
+  { title: '16. Quả trứng thứ ba', frames: [
+    frame('san', say('bep', 'Hai quả nở ra gà. Quả này... có sừng.', 'shock'), say('spirit-long', 'Chíp!')),
+    frame('san', say('ts', 'Tiểu Hoa ấp nhầm trứng rồng rồi.', 'shock'), say('a', 'Trên vỏ có ghi: gửi Đông Hải.')),
+    frame('ben', say('ts', 'Cho năm vé ra biển.'), say('ung2', 'Sáu. Con rồng cũng phải mua vé.')),
+    close('ben', say('ung2', 'RỒNG CON TÍNH GIÁ NGƯỜI LỚN!')),
+  ] },
+  { title: '17. Đi ngang', frames: [
+    frame('sanho', say('cua2', 'Đứng lại! Tuần tra biển đây.'), say('b', 'Nó chạy ngang kìa, đuổi theo!')),
+    frame('sanho', say('a', 'Đuổi mãi mà nó vẫn ở bên cạnh.', 'sad'), say('ts', 'Tại con cứ chạy thẳng.')),
+    frame('sanho', say('spirit-long', 'Chíp?'), say('cua2', 'Thái tử? Sao người lại kêu như gà?')),
+    close('sanho', say('cua2', 'BẮT CÓC THÁI TỬ! BẮT HẾT!')),
+  ] },
+  { title: '18. Kho báu ba ngàn năm', frames: [
+    frame('taudam', say('b', 'Tàu đắm! Chắc đầy kho báu!', 'happy'), say('ran2', 'Ta canh kho này cả đời rồi.')),
+    frame('taudam', say('b', 'Sao rương nào cũng toàn giấy?', 'shock'), say('ran2', 'Hóa đơn của Long Cung đấy.')),
+    frame('taudam', say('ts', 'Tờ này ghi: một quả trứng, gửi chuồng gà.', 'shock'), say('bep', 'Ai ký nhận? Dấu chân gà mà!', 'shock')),
+    close('taudam', say('ran2', 'CHƯA TRẢ TIỀN THÌ ĐỪNG ĐỌC!')),
+  ] },
+  { title: '19. Lấy số xếp hàng', frames: [
+    frame('vumon', say('a', 'Sao cửa này đông thế?'), say('cua2', 'Cá chép chờ hóa rồng. Lấy số đi.')),
+    frame('vumon', say('ts', 'Đang gọi số mấy rồi?'), say('cua2', 'Số 9981. Của ngươi là hai vạn lẻ ba.')),
+    frame('vumon', say('b', 'Nó là rồng sẵn rồi, vào trước được không?'), say('spirit-long', 'Chíp!')),
+    close('vumon', say('cua2', 'CHEN HÀNG LÀ SÉT ĐÁNH!')),
+  ] },
+  { title: '20. Con gọi ai là mẹ', frames: [
+    frame('longcung', say('long', 'Lũ bắt cóc! Trả con cho ta!'), say('ts', 'Bọn ta mang nó tới trả mà.', 'shock')),
+    frame('longcung', say('long', 'Con ơi, cha đây!'), say('spirit-long', 'Chíp chíp chíp!')),
+    frame('longcung', say('bep', 'Nó hỏi mẹ Tiểu Hoa đâu rồi.', 'sad'), say('long', 'Mẹ nó là... một con gà?')),
+    close('longcung', say('long', 'TA KHÔNG THÔNG GIA VỚI GÀ!')),
+  ] },
+  { title: 'Đoạn kết phần ba: Kê thêm cái chum', frames: [
+    frame('longcung', say('long', 'Ta bận trị thủy, gửi trứng nhầm chỗ.'), say('ts', 'Ba ngàn năm mới đi tìm?', 'shock')),
+    frame('dien', say('bep', 'Ăn đã. Đói thì khó làm cha.', 'happy'), say('long', 'Cho ta... một chum cơm.')),
+    frame('dien', say('maton', 'Ngồi dịch vào.'), say('than', 'Hết chỗ dịch rồi.')),
+    { ...frame('san', say('ts', 'Nhớ mẹ thì cứ về thăm.', 'happy'), say('spirit-long', 'Chíp!')), note: 'Từ đó, cứ rằm là trời mưa đúng một chỗ: ngay trên chuồng gà. Hết, lần này chắc vậy.' },
   ] },
 ]

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import * as g from './game.ts'
 import { CASES, PROPOSAL } from './cases.ts'
 import { CHAPTERS } from './story.ts'
-import { addDuel, decode, encode, fightDuel } from './duel.ts'
+import { addDuel, decode, duelLand, encode, fightDuel } from './duel.ts'
 import { existsSync, readdirSync } from 'node:fs'
 
 function seeded(seed: number): g.Rng {
@@ -862,14 +862,21 @@ test('cân bằng: chơi đều tay thì phá đảo được, không quá nhanh
 })
 test('cân bằng: phần hai dài hơn phần một nhưng vẫn vượt hết được', () => {
   for (const seed of [2, 51]) {
+    const m = play(seed, 14, g.PART2).cleared
+    assert.equal(m.length, g.PART2)
+    assert.ok(m[14] > m[9] + 20)
+  }
+})
+test('cân bằng: phần ba vượt được, nhưng không đi một mạch ngay sau phần hai', () => {
+  for (const seed of [2, 51]) {
     const m = play(seed, 14, g.STAGES.length).cleared
     assert.equal(m.length, g.STAGES.length)
-    assert.ok(m[14] > m[9] + 20)
+    assert.ok(m[19] > m[14] + 20, `seed ${seed}: ${m.slice(14).join(' ')}`)
   }
 })
 
 test('truyện có đủ mở đầu, một chương cho mỗi ải và đoạn kết', () => {
-  assert.equal(CHAPTERS.length, g.FINALE + 1)
+  assert.equal(CHAPTERS.length, g.SEA_ENDING + 1)
   // Mã chương nằm trong bản lưu, không được dịch chỗ
   assert.deepEqual([g.ENDING, g.SIDE_ENDING.ma, g.ASCENSION, g.chapterOf(0), g.chapterOf(9), g.chapterOf(10)], [11, 13, 14, 1, 10, 15])
   for (const { title, frames } of CHAPTERS) {
@@ -926,6 +933,15 @@ test('địa thế mới: sét đánh người nhiều máu nhất mỗi bên, b
   assert.ok(Math.abs(healed('thap') / healed() - 0.6) < 0.02)
 })
 
+test('thủy triều: hiệp lẻ lợi Pháp Tu và Y Tu, hiệp chẵn lợi Kiếm Tu và Thể Tu, hai bên như nhau', () => {
+  for (const role of ['the', 'kiem', 'phap', 'y'] as g.Role[]) {
+    const run = (land?: g.LandId) => g.battle([fighter(role, { hp: 1e6, spd: 9 })], [fighter(role, { hp: 1e6, spd: 5 })], () => 0.5, land).events.flatMap(e => e.hits.filter(h => h.type === 'damage').map(h => ({ round: e.round, amount: h.amount })))
+    const calm = run(), tide = run('trieu'), caster = role === 'phap' || role === 'y'
+    assert.ok(calm.length > 10 && calm.length === tide.length)
+    calm.forEach((h, i) => assert.ok(Math.abs(tide[i].amount / h.amount - ((h.round % 2 === 1) === caster ? 1.2 : 1)) < 0.03, `${role} hiệp ${h.round}: ${h.amount} thành ${tide[i].amount}`))
+  }
+})
+
 test('phần hai: xong ải 10 là có đoạn kết và phi thăng, các ải sau tặng pháp bảo', () => {
   const s = sect(5), r = seeded(5)
   s.stage = g.CORE
@@ -946,8 +962,28 @@ test('phần hai: xong ải 10 là có đoạn kết và phi thăng, các ải s
   assert.ok(g.STAR_GIFTS.every(([n]) => n <= 3 * g.STAGES.length))
 })
 
+test('phần ba nối vào mà không đụng bản lưu cũ: mã chương, sân khiêu chiến, sao và quà', () => {
+  // Người đã xem kết phần hai (mã 20) không mất chương đó, và mã nào cũng chỉ thuộc một chương
+  const codes = g.STAGES.map((_, i) => g.chapterOf(i))
+  assert.deepEqual([g.FINALE, codes[14], codes[15], codes[19], g.SEA_ENDING], [20, 19, 21, 25, 26])
+  assert.equal(new Set([0, ...codes, g.ENDING, ...Object.values(g.SIDE_ENDING), g.ASCENSION, g.FINALE, g.SEA_ENDING]).size, 27)
+  // Sân của chiến thư ghi lại từ trước khi có Thủy triều
+  assert.deepEqual([...'abcdefghij'].map(c => duelLand(`VUT1-${c}`)), ['thap', 'rung', 'suoi', 'lua', 'hang', 'kiem', 'dam', 'cong', 'dem', 'kiep'])
+  const old = sect(5), r = seeded(5)
+  Object.assign(old, { stage: 15, stars: Array(15).fill(7), seen: [...Array(21).keys()], stone: 1e6, ore: 1e6 })
+  assert.ok(g.forge(old, r).item)
+  for (const d of old.disciples) { d.level = g.MAX_LEVEL; d.rarity = 4; d.body = 5 }
+  old.team = g.autoTeam(old)
+  const s = g.parseSave(JSON.stringify(old))!
+  assert.deepEqual([s.stage, g.starCount(s), s.artifacts.length], [15, 45, 1])
+  // Ai đã đủ 45 sao của hai phần đầu vẫn còn một mốc quà phía trước
+  assert.ok(g.STAR_GIFTS.at(-1)![0] > 3 * g.PART2)
+  const f = g.fightStage(s, r)
+  assert.ok(f.first && f.index === 15)
+})
+
 test('bí cảnh và địa thế đều có đủ nền và tiền cảnh; bí cảnh đủ năm hệ', () => {
-  for (const place of [...g.SECRET_REALMS.map(x => x.place), ...Object.keys(g.LANDS)]) for (const k of ['bg', 'near', 'ru']) assert.ok(existsSync(new URL(`./assets/art/${k}-${place}.webp`, import.meta.url)), `${k}-${place}`)
+  for (const place of [...g.SECRET_REALMS.map(x => x.place), ...g.COURTS]) for (const k of ['bg', 'near', 'ru']) assert.ok(existsSync(new URL(`./assets/art/${k}-${place}.webp`, import.meta.url)), `${k}-${place}`)
   assert.equal(new Set(g.SECRET_REALMS.map(x => x.element)).size, 5)
   assert.ok(g.SECRET_REALMS.every(x => x.tales.length === 4))
 })
@@ -979,7 +1015,7 @@ test('tháp: địa thế từ tầng 11, một thủ lĩnh không gặp mãi m�
   const kinds = (from: number, to: number) => { const out = new Set<string>(); for (let f = from; f < to; f++) for (const e of g.towerEnemies(f)) out.add(e.kind + (e.elite ? 2 : '')); return out }
   assert.equal(kinds(0, 10).size, 3)
   assert.equal(kinds(10, 20).size, 6)
-  assert.ok(kinds(20, 29).size === 3 && kinds(20, 29).has('golem2'))
+  assert.ok(kinds(20, 29).size === 6 && [...kinds(20, 29)].every(k => k.endsWith('2')))
   const s = sect(5), r = seeded(5)
   s.stage = g.TOWER_STAGE
   s.team = g.autoTeam(s)
@@ -1146,4 +1182,9 @@ test('công sơn: cử người giữ thì tới giờ tự đánh, thắng có 
   assert.ok(Math.abs(s.stone - stone - prize.stone) < 1e-6)
   assert.equal(Object.values(s.mats).reduce((n, x) => n + x), mats + 1)
   assert.ok(g.post(s, a.id) && g.postBest(s))
+})
+
+test('mười sáu cấp chia vào sáu cảnh giới lớn, đúng theo tên', () => {
+  const names = ['Phàm Nhân', 'Luyện Khí', 'Trúc Cơ', 'Kết Đan', 'Nguyên Anh', 'Hóa Thần']
+  g.REALMS.forEach((realm, level) => assert.ok(realm.startsWith(names[g.greatRealm(level)]), realm))
 })

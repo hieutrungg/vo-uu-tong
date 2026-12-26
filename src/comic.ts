@@ -16,11 +16,11 @@ export function playComic(chapter: number, s: State, lead?: Disciple): Promise<v
   const actor = ({ cast, close }: Frame, i: number) => {
     const { who, mood = 'calm' } = cast[i], n = cast.length
     const d = who === 'a' ? a : who === 'b' ? b : undefined, role = who === 'a' || who === 'b' ? 'bep' : who
-    const guest = role === 'guest-chinh' || role === 'guest-ma', extra = guest ? undefined : EXTRAS[role], foe = !d && extra && 'kind' in extra ? extra : undefined
+    const guest = role === 'guest-chinh' || role === 'guest-ma' || role === 'spirit-long', extra = guest ? undefined : EXTRAS[role], foe = !d && extra && 'kind' in extra ? extra : undefined
     const src = artUrl(guest ? role : foe ? monsterName(foe) : `${d ? discipleName(d) : `char-${role}`}-${mood}`)
     const flip = n > 1 && (foe ? i === 0 : i === n - 1)
     // Theo phần trăm khung; chân nằm ở 94% chiều cao ảnh, khung cận cảnh cho chân ra ngoài.
-    const tall = (foe ? 67 : 64) * (close ? 1.45 : n > 2 ? 0.83 : foe?.boss ? 1.12 : 1)
+    const tall = (foe ? 67 : role === 'spirit-long' ? 44 : 64) * (close ? 1.45 : n > 2 ? 0.83 : foe?.boss ? 1.12 : 1)
     const left = [[50], [26, 74], [18, 50, 82]][n - 1][i], bottom = (close ? -17 : 3) - tall * 0.06
     return `<img class="actor${flip ? ' flip' : ''}" style="left:${left}%;height:${tall}%;bottom:${bottom}%" src="${src}" alt="">`
   }

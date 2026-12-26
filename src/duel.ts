@@ -1,6 +1,6 @@
 // Chiến thư: đội hình đóng gói thành một đoạn mã để gửi cho người chơi khác, không cần máy chủ.
 // Mã đến từ bên ngoài nên decode phải kiểm từng trường; tên người được đưa thẳng vào HTML.
-import { ARTIFACTS, ELEMENTS, FORMATIONS, FRIEND, LANDS, MAX_ART, MAX_BODY, MAX_LEVEL, MAX_PLUS, MAX_SPIRIT, QUIRKS, RARITIES, ROLES, SPIRITS, TRAITS, WEAPONS, addLog, artInfo, artSlots, bondKey, bondKind, newGame, resolve, seated, squad } from './game.ts'
+import { ARTIFACTS, COURTS, ELEMENTS, FORMATIONS, FRIEND, MAX_ART, MAX_BODY, MAX_LEVEL, MAX_PLUS, MAX_SPIRIT, QUIRKS, RARITIES, ROLES, SPIRITS, TRAITS, WEAPONS, addLog, artInfo, artSlots, bondKey, bondKind, newGame, resolve, seated, squad } from './game.ts'
 import type { ArtId, BattleResult, Bout, Disciple, LandId, Result, Rng, State } from './game.ts'
 
 const HEAD = 'VUT1-'
@@ -90,7 +90,7 @@ export function addDuel(s: State, code: string): Result {
   return null
 }
 /** Sân đấu (mã địa thế trùng tên tranh nền) đổi theo từng chiến thư, để cùng một mã thì ai đánh cũng gặp cùng địa thế. */
-export const duelLand = (code: string): LandId => { const all = Object.keys(LANDS) as LandId[]; return all[[...code].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7) % all.length] }
+export const duelLand = (code: string): LandId => COURTS[[...code].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7) % COURTS.length]
 /** Không có thưởng, vì ai cũng tự viết được một mã yếu để đánh lấy đồ. */
 export function duelBout(s: State, index: number): (Bout<BattleResult> & { guest: State }) | string {
   const duel = s.duels[index], guest = duel && decode(duel.code)

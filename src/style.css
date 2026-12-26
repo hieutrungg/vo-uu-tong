@@ -4,7 +4,7 @@
 }
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
-html, body { height: 100%; overflow: hidden; background: #dcd2bd; }
+html, body { height: 100%; overflow: hidden; background: #e2eafb; }
 #world { position: fixed; inset: 0; touch-action: none; }
 button { font: inherit; color: inherit; cursor: pointer; }
 :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; box-shadow: 0 0 0 2px var(--ink); }
@@ -38,7 +38,7 @@ nav em { position: absolute; top: -4px; right: -2px; min-width: 24px; padding: 0
 #panel::backdrop { background: #1e1b1a59; }
 .head { display: flex; align-items: center; justify-content: space-between; background: var(--ink); color: #fff3d6; padding: 8px 10px 8px 20px; border-bottom: 4px double var(--gold); }
 .head h2 { font-size: 26px; }
-.purse { flex: none; background: var(--ink); color: var(--paper); } .purse .res { flex-wrap: nowrap; justify-content: space-between; gap: 10px; padding: 6px 20px; } .purse small { min-width: 0; } .center .purse small { display: none; }
+.purse { flex: none; background: var(--ink); color: var(--paper); } .purse .res { flex-wrap: nowrap; justify-content: space-between; gap: 4px; padding: 6px 12px; } .purse .res li { gap: 4px; } .purse small { min-width: 0; } .center .purse small { display: none; }
 .aim { display: block; width: 100%; min-height: 36px; padding: 5px 20px; border: 0; background: #4b3a1d; color: #fff3d6; text-align: left; font-size: 14px; } .aim:hover { background: #5f4a25; } .aim.ok { background: var(--jade); }
 .x { width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; font-size: 30px; line-height: 1; } .x:hover { background: #ffffff24; }
 .body { overflow: auto; scrollbar-color: var(--line) transparent; padding: 16px 20px; display: grid; grid-auto-rows: max-content; gap: 12px; align-content: start; }
@@ -55,7 +55,7 @@ nav em { position: absolute; top: -4px; right: -2px; min-width: 24px; padding: 0
 /* Chưa đủ để làm: vẫn bấm được, bấm vào thì có hướng dẫn */
 .short { position: relative; border-style: dashed; } .btn.short { background: #ece2cd; border-color: #8d7f68; color: #5d5344; } .short::after { content: "Chưa đủ"; position: absolute; top: -10px; right: 6px; padding: 0 7px; border-radius: 8px; background: var(--rust); color: #fff; font: 700 11px/18px "Be Vietnam Pro", sans-serif; }
 .steps { counter-reset: step; display: grid; gap: 14px; } .steps > li { position: relative; padding-left: 40px; } .steps h3 { margin: 0; } .grow > .btn { margin-top: 8px; } .steps > li::before { position: absolute; left: 0; top: 0; counter-increment: step; content: counter(step); width: 28px; height: 28px; border-radius: 50%; background: var(--rust); color: #fff; font-weight: 700; line-height: 28px; text-align: center; } .steps .btn { flex: none; } .need .bar { margin: 4px 0; }
-.face { width: 56px; height: 56px; border-radius: 50%; border: 3px solid var(--r); flex: none; } .face.big { width: 112px; height: 112px; }
+.face { width: 56px; height: 56px; border-radius: 50%; border: 3px solid var(--r); flex: none; } .face.big { width: 112px; height: 112px; } .halo { display: grid; place-items: center; flex: none; width: 156px; height: 156px; margin: -10px; background: center / contain no-repeat; } #toast .halo { width: 84px; height: 84px; margin: -4px; }
 .r0 { --r: #8c857a; } .r1 { --r: #5f9a5c; } .r2 { --r: #4f8fb5; } .r3 { --r: #9660b0; } .r4 { --r: #e08a1e; }
 .t0 { color: #5d564c; } .t1 { color: #37692f; } .t2 { color: #22607f; } .t3 { color: #74408c; } .t4 { color: #9a4b00; font-weight: 700; }
 .tag { display: inline-block; padding: 0 7px; border-radius: 8px; border: 1.5px solid var(--c); background: color-mix(in srgb, var(--c) 22%, #fff); color: var(--ink); font-size: 12px; font-weight: 700; }
@@ -153,7 +153,7 @@ nav span:not(.sr) { background: var(--ink); border-radius: 8px; padding: 0 6px; 
 /* Thiên kiếp */
 .kiep { position: relative; height: 230px; border-radius: 12px; background-size: cover; background-position: center 35%; overflow: hidden; }
 .kiep img { position: absolute; bottom: 10px; left: 50%; height: 130px; translate: -50% 0; } .kiep .helper { left: 24%; height: 112px; } .kiep .helper.relic { left: 50%; bottom: 140px; height: 64px; } .kiep .bolt { bottom: 0; height: 225px; opacity: 0; }
-.kiep .before { opacity: 0; }
+.kiep .before { opacity: 0; } .kiep .ring { height: 160px; bottom: 22px; }
 @media (prefers-reduced-motion: no-preference) {
   .kiep .bolt { animation: bolt .4s ease-out; } .kiep .b0 { animation-delay: .2s; } .kiep .b1 { animation-delay: .8s; margin-left: -14px; } .kiep .b2 { animation-delay: 1.4s; margin-left: 12px; }
   .kiep.struck { animation: quake .12s linear 3 .2s, quake .12s linear 3 .8s, quake .12s linear 3 1.4s; }

@@ -1,6 +1,6 @@
 # Kế hoạch code: tháp, cảnh giới, phần ba
 
-Ngày lập: 26/12/2026. Trạng thái: **đợt 1 đã xong.** Đợt 2 và 3 chưa làm.
+Ngày lập: 26/12/2026. Trạng thái: **đợt 1 và 3a đã xong.** 3a nằm trên nhánh `phan-ba`, không gộp vào `main` trước khi xong 3b.
 
 Đây là phần code của `KE-HOACH-TIEP-THEO.md` (bước 3, 4, 5), đã đối chiếu với code ở commit `82a2e68`. Tranh, prompt và cốt truyện vẫn theo bản đó. Chỗ nào hai bản khác nhau thì theo bản này.
 
@@ -70,12 +70,25 @@ Chốt đội hình và độ khó trước khi vẽ, để không phải vẽ l
    - Sân khiêu chiến giữ cố định mười địa thế cũ, đúng thứ tự cũ, để chiến thư cũ không đổi sân.
    - Bản lưu đã xong ải 15 thấy ải 16 mở ngay, còn nguyên sao và quà.
 2. **Thủy triều** trong `LANDS` và `fight()`: hiệp lẻ đòn của Pháp Tu và Y Tu +20%, hiệp chẵn đòn của Kiếm Tu và Thể Tu +20%.
-3. **Năm ải** trong `STAGES`, thêm mốc quà 45 sao. Mức bắt đầu đo: 12,8 · 13,1 · 13,4 · 13,7 · 14,0.
+3. **Năm ải** trong `STAGES`, thêm mốc quà **50 sao**, không phải 45: quà chỉ trao lúc vừa vượt mốc, nên ai đã đủ 45/45 sao sẽ mất quà. Mức đã chốt: 13,4 · 13,6 · 14,4 · 14,5 · 14,5.
 4. **Sửa test đang chạy theo tổng số ải:** test "phần hai dài hơn phần một" phải cố định 15 ải, và thêm test riêng cho phần ba.
 
 **Xong khi:** các test trên đạt; máy chơi 24 ván, thời gian tới ải 10 và 15 không đổi, và ít nhất 22 ván vượt được ải 20 trong 14 giờ.
 
+**Kết quả đo:** mức dự kiến ban đầu quá dễ, cả năm ải qua trong 12 phút. Với mức đã chốt, 113 trên 120 ván qua ải 20 trong 14 giờ (94%), phần ba dài khoảng 70 phút ở ván giữa. Thời gian tới ải 10, ải 15 và tầng tháp không đổi. Mỗi ải hợp một đội riêng: ải 16 ba Kiếm, ải 17 hai Thể hai Pháp, ải 18 hai Thể ba Kiếm, ải 19 hai Pháp hai Y, ải 20 ba Pháp.
+
+**Đội hình địch đã chốt, vẽ theo đây.** Chỉ cần tranh bậc hai cho các con này:
+
+| Loài | Hệ dùng trong ải 16 tới 20 |
+|---|---|
+| Ưng Yêu | Thổ, Thủy, Mộc |
+| Xà Yêu | Mộc, Thủy, Kim, Thổ, Hỏa |
+| Cua Tinh | Thủy, Hỏa, Kim, Thổ |
+| Đông Hải Long Vương | Thủy, tên file `mon-snake2-thuy-boss` |
+
 ## Đợt 3b. Gắn tranh và truyện
+
+**Chưa có đợt này thì vượt xong ải 15 game sẽ lỗi**, vì ải 16 chưa có truyện, nền và chỗ đứng trên bản đồ. Test truyện hiện chỉ kiểm tới kết phần hai (`FINALE`), phải đổi thành `SEA_ENDING`.
 
 - `src/story.ts`: năm chương và đoạn kết, mỗi chương bốn khung như các chương cũ.
 - `src/art.ts`: năm nơi mới, năm điểm trên bản đồ thứ ba.

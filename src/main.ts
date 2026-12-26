@@ -5,10 +5,10 @@ import '@fontsource/be-vietnam-pro/700.css'
 import './style.css'
 import Phaser from 'phaser'
 import { initAudio, music, play } from './audio.ts'
-import { battlefield } from './art.ts'
+import { battlefield, towerField } from './art.ts'
 import { askCommand } from './command.ts'
 import { playComic } from './comic.ts'
-import { ASCENSION, CORE, ENDING, FINALE, LANDS, SECRET_REALMS, STAGES, ascend, chapterOf, doorBout, dueEnding, enterDoor, fight, find, newGame, parseSave, seated, siegeBout, siegeTeam, stageBout, tick, towerBout, tripTeam } from './game.ts'
+import { ASCENSION, CORE, ENDING, FINALE, LANDS, PART2, SEA_ENDING, SECRET_REALMS, STAGES, ascend, chapterOf, doorBout, dueEnding, enterDoor, fight, find, newGame, parseSave, seated, siegeBout, siegeTeam, stageBout, tick, towerBout, tripTeam } from './game.ts'
 import type { BattleResult, BoonId, Bout, Command, Disciple, Enemy, Result, State } from './game.ts'
 import { duelBout } from './duel.ts'
 import { BattleScene, SectScene } from './scenes.ts'
@@ -25,7 +25,7 @@ const save = () => localStorage.setItem(KEY, JSON.stringify(state))
 
 const sect = new SectScene(), arena = new BattleScene()
 const game = new Phaser.Game({
-  type: Phaser.AUTO, parent: 'world', backgroundColor: '#dcd2bd',
+  type: Phaser.AUTO, parent: 'world', backgroundColor: '#e2eafb',
   scale: { mode: Phaser.Scale.RESIZE, width: '100%', height: '100%' },
   scene: [sect, arena], audio: { noAudio: true }, banner: false, render: { mipmapFilter: 'LINEAR_MIPMAP_LINEAR' },
 })
@@ -116,7 +116,8 @@ function startStage(stage: number): Result {
       const due = dueEnding(state)
       if (due !== null) await story(due)
     }
-    if (state.stage >= STAGES.length && !state.seen.includes(FINALE)) await story(FINALE)
+    if (state.stage >= PART2 && !state.seen.includes(FINALE)) await story(FINALE)
+    if (state.stage >= STAGES.length && !state.seen.includes(SEA_ENDING)) await story(SEA_ENDING)
     ui.showFought(`result:${f.result!.win ? 'win' : 'lose'}:${stage}`, f)
   } })
   return null
@@ -124,7 +125,7 @@ function startStage(stage: number): Result {
 function startTower(): Result {
   const bout = towerBout(state)
   if (typeof bout === 'string') return bout
-  show({ bout, team: [...state.team], field: 'bg-thap', onDone: f => ui.showFought(`climb:${f.result!.win ? 'win' : 'lose'}:${f.index}`, f) })
+  show({ bout, team: [...state.team], field: towerField(state.tower), onDone: f => ui.showFought(`climb:${f.result!.win ? 'win' : 'lose'}:${f.index}`, f) })
   return null
 }
 function startSiege(): Result {

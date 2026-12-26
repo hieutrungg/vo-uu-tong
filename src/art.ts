@@ -1,5 +1,6 @@
 // Tranh của game nằm trong assets/art, cắt từ art-src bằng npm run art. Dùng chung cho Phaser và giao diện HTML.
-import type { ArtId, BuildingId, Element, Enemy, Gear, Look, Role, Target } from './game.ts'
+import { greatRealm } from './game.ts'
+import type { ArtId, BuildingId, Disciple, Element, Enemy, Gear, Look, Role, Target } from './game.ts'
 
 export const INK = '#1e1b1a'
 export const ELEMENT_COLOR: Record<Element, string> = { kim: '#c9a24a', moc: '#5f9a5c', thuy: '#4f8fb5', hoa: '#c9543b', tho: '#a07a4c' }
@@ -23,6 +24,12 @@ export function discipleName({ look, role }: { look: Look; role: Role }): string
 export type Pose = 'walk1' | 'walk2' | 'strike' | 'skill' | 'hurt' | 'sit'
 /** Tranh cử động của đệ tử. Kiểu người chưa được vẽ dáng thì không có, cứ dùng ảnh đứng yên. */
 export const poseName = (d: { look: Look; role: Role }, pose: Pose) => { const name = `${discipleName(d)}-${pose}`; return artUrl(name) ? name : undefined }
+/** Khí tượng sau lưng, có từ Trúc Cơ. */
+export const haloName = (d: Pick<Disciple, 'level'>) => (greatRealm(d.level) >= 2 ? `halo-${greatRealm(d.level)}` : undefined)
+/** Chỗ đặt chân trên từng đồ bay, phần chiều cao ảnh tính từ trên. */
+const FOOTHOLD: Record<Role, number> = { kiem: 0.49, the: 0.47, phap: 0.5, y: 0.36 }
+/** Từ Kết Đan mỗi vai bay bằng một món riêng, trước đó cưỡi mây. Kèm chỗ đặt chân. */
+export const mount = (d: Pick<Disciple, 'level' | 'role'>): [name: string, foot: number] => (greatRealm(d.level) >= 3 ? [`mount-${d.role}`, FOOTHOLD[d.role]] : ['prop-cloud', 0.756])
 export const monsterName = (e: Pick<Enemy, 'kind' | 'element' | 'boss'> & { elite?: boolean }) => `mon-${e.kind}${e.elite ? 2 : ''}-${e.element}${e.boss ? '-boss' : ''}`
 
 // ---------- Công trình và bản đồ ----------
@@ -115,15 +122,17 @@ export const PETS: [name: string, fx: number, fy: number, scale: number, way: 'n
 export const PERCHES = [on(HOME, 0.612, 0.525), on(HOME, 0.56, 0.39), on(HOME, 0.452, 0.33)]
 
 // ---------- Nền trận và truyện tranh ----------
-export type Place = 'san' | 'dien' | 'dem' | 'nui' | 'rung' | 'suoi' | 'lo' | 'hang' | 'kiem' | 'dam' | 'lua' | 'cong' | 'chinh' | 'ma' | 'phithang' | 'kiep' | 'thap' | 'set' | 'choquy' | 'day' | 'may' | 'tiec'
+export type Place = 'san' | 'dien' | 'dem' | 'nui' | 'rung' | 'suoi' | 'lo' | 'hang' | 'kiem' | 'dam' | 'lua' | 'cong' | 'chinh' | 'ma' | 'phithang' | 'kiep' | 'thap' | 'set' | 'choquy' | 'day' | 'may' | 'tiec' | 'ben' | 'sanho' | 'taudam' | 'vumon' | 'longcung'
 export type Drawn = { look: Look; role: Role; element: Element; mood: Mood; ladle?: boolean } | { kind: Enemy['kind']; element: Element; boss: boolean; elite?: boolean }
 /** Nơi diễn ra từng ải, theo chỉ số ải. */
-const STAGE_PLACE: Place[] = ['nui', 'rung', 'suoi', 'lo', 'hang', 'kiem', 'dam', 'lua', 'cong', 'dem', 'set', 'choquy', 'day', 'may', 'tiec']
+const STAGE_PLACE: Place[] = ['nui', 'rung', 'suoi', 'lo', 'hang', 'kiem', 'dam', 'lua', 'cong', 'dem', 'set', 'choquy', 'day', 'may', 'tiec', 'ben', 'sanho', 'taudam', 'vumon', 'longcung']
 export const battlefield = (stage: number) => `bg-${STAGE_PLACE[stage]}`
-/** Chỗ đứng của từng ải: mười ải đầu trên tranh `bg-hanhtrinh`, năm ải sau trên `bg-hanhtrinh2`, theo phần trăm bề rộng và bề cao. */
-export const ROAD: [left: number, top: number][] = [[13, 89.2], [38.6, 82], [67.6, 84.4], [88.3, 75.3], [74.1, 52.3], [45, 52.3], [16.1, 48.6], [27.7, 28.6], [57, 25.7], [83.8, 20.4], [17.8, 85.4], [81.3, 74.8], [66.8, 49.9], [22.9, 52.1], [79.9, 19.3]]
-/** Lớp gần ống kính của một nền trận. */
-export const foreground = (kind: 'near' | 'ru', field: string) => `${kind}-${field.slice(3)}`
+/** Chỗ đứng của từng ải: mười ải đầu trên tranh `bg-hanhtrinh`, năm ải sau trên `bg-hanhtrinh2`, năm ải cuối trên `bg-hanhtrinh3`, theo phần trăm bề rộng và bề cao. */
+export const ROAD: [left: number, top: number][] = [[13, 89.2], [38.6, 82], [67.6, 84.4], [88.3, 75.3], [74.1, 52.3], [45, 52.3], [16.1, 48.6], [27.7, 28.6], [57, 25.7], [83.8, 20.4], [17.8, 85.4], [81.3, 74.8], [66.8, 49.9], [22.9, 52.1], [79.9, 19.3], [17.6, 85.4], [81.2, 74.6], [66.7, 49.7], [22.9, 51.7], [79.9, 19.5]]
+/** Nền của từng tầng tháp (đếm từ 0): sảnh kín, từ tầng 21 là tầng mây, từ tầng 41 là đỉnh trời sao. */
+export const towerField = (floor: number) => (floor < 20 ? 'bg-thap' : floor < 40 ? 'bg-thap2' : 'bg-thap3')
+/** Lớp gần ống kính của một nền trận. Ba nền tháp dùng chung một bộ. */
+export const foreground = (kind: 'near' | 'ru', field: string) => `${kind}-${field.slice(3).replace(/^thap\d$/, 'thap')}`
 /** Đường chân trời của mọi tranh nền, phần chiều cao tính từ trên. */
 export const HORIZON = 0.48
 

@@ -1,10 +1,10 @@
 import Phaser from 'phaser'
 import { play } from './audio.ts'
-import { BUILDING_ORIGIN, COURT, ELEMENT_COLOR, FALLS, FRONTS, GATE, HOME, HORIZON, ISLES, LANDABLE, PEN, PERCHES, PETS, PROPS, SITES, SIZE, TOOLS, WORLD, artUrl, buildingName, buildingTier, discipleName, foreground, gearArt, ground, monsterName, poseName, propSpot } from './art.ts'
+import { BUILDING_ORIGIN, COURT, ELEMENT_COLOR, FALLS, FRONTS, GATE, HOME, HORIZON, ISLES, LANDABLE, PEN, PERCHES, PETS, PROPS, SITES, SIZE, TOOLS, WORLD, artUrl, buildingName, buildingTier, discipleName, foreground, gearArt, ground, haloName, monsterName, mount, poseName, propSpot } from './art.ts'
 import type { Isle, Pose } from './art.ts'
 import { covers, wander } from './flight.ts'
 import type { Spot } from './flight.ts'
-import { BUILDINGS, JOB_NAMES, WARN, canBreak, isAway, isGuard, isJob, isKiep, siegeFoes, targetName, workers } from './game.ts'
+import { BUILDINGS, JOB_NAMES, WARN, canBreak, isAway, isGuard, isJob, isKiep, siegeFoes, targetName, workers, ROLES } from './game.ts'
 import type { Ask, BattleResult, BuildingId, Command, Disciple, Element, Enemy, Job, LandId, Role, Siege, State, Target, Trait } from './game.ts'
 
 const FONT = '"Charm", serif'
@@ -60,7 +60,7 @@ function mistTextures(scene: Phaser.Scene) {
   // Nhiều cụm nhỏ xếp dọc một đường lượn sóng, hai đầu thưa dần.
   for (let i = 0; i < 46; i++) {
     const at = (i + 0.5) / 46, thick = Math.sin(at * Math.PI), r = 40 + 75 * thick * (0.6 + 0.4 * Math.sin(i * 2.4) ** 2)
-    puff(mist.context, 120 + at * 784, 160 + Math.sin(at * 9) * 26 + Math.sin(i * 5.1) * 24, r, '255,251,240', 0.3 * thick + 0.04)
+    puff(mist.context, 120 + at * 784, 160 + Math.sin(at * 9) * 26 + Math.sin(i * 5.1) * 24, r, '250,252,255', 0.3 * thick + 0.04)
   }
   puff(mote.context, 16, 16, 16, '255,246,205', 1)
   // Vệt nước dài, trên dưới nối liền để cuộn mãi, hai bên mờ dần.
@@ -195,7 +195,7 @@ export class SectScene extends Phaser.Scene {
       if (isle && !this.facing(isle)) this.visit(isle)
     })
     this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => this.zoomTo(cam.zoom * (dy > 0 ? 0.9 : 1.1)))
-    await Promise.all([ensure(this, 'prop-cloud', 256, 256), ensure(this, 'sea'), ensure(this, 'isle-home'), ensure(this, 'isle-hall'), document.fonts.load(`700 20px ${FONT}`, 'Đại Điện')])
+    await Promise.all([...['prop-cloud', ...Object.keys(ROLES).map(r => `mount-${r}`)].map(n => ensure(this, n, 256, 256)), ensure(this, 'sea'), ensure(this, 'isle-home'), ensure(this, 'isle-hall'), document.fonts.load(`700 20px ${FONT}`, 'Đại Điện')])
     // Biển mây trôi chậm hơn đảo nên nhìn như ở rất sâu bên dưới.
     // Xếp từng tấm thay vì tileSprite, vì tileSprite nhìn từ xa hở vệt nối.
     for (let x = -3500; x < WORLD.w + 500; x += 3480) for (let y = -4500; y < WORLD.h + 1500; y += 1740) this.add.image(x, y, 'sea').setOrigin(0).setDisplaySize(3482, 1742).setScrollFactor(0.6).setDepth(-10)
@@ -588,7 +588,11 @@ export class SectScene extends Phaser.Scene {
       this.heel(a, y, grow, t)
       a.spirit.setAlpha(a.img.alpha)
       a.cloud.setVisible(lift > 0)
-      if (lift) a.cloud.setPosition(a.x, y).setDisplaySize(110 * grow, 110 * grow).setAlpha(lift).setFlipX(!a.img.flipX).setDepth(a.img.depth + 0.1)
+      if (lift) {
+        const [name, foot] = mount(a.d), onCloud = name === 'prop-cloud', wide = (onCloud ? 110 : 130) * grow
+        // Mây trùm qua bàn chân, còn đồ bay thì người đứng trên mặt nên vẽ sau lưng.
+        a.cloud.setTexture(`${name}@256`).setOrigin(0.5, foot).setPosition(a.x, y).setDisplaySize(wide, wide).setAlpha(lift).setFlipX(!a.img.flipX).setDepth(a.img.depth + (onCloud ? 0.1 : -0.1))
+      }
       const ground = pose === 'sit' && this.textures.exists('tool-chieu') ? 'tool-chieu' : 'shade'
       if (a.shade.texture.key !== ground) a.shade.setTexture(ground).setOrigin(0.5, ground === 'shade' ? 0.5 : 0.8).setDisplaySize(ground === 'shade' ? 64 : 78, ground === 'shade' ? 24 : 78)
       a.shade.setPosition(a.x, land).setAlpha((1 - lift) * a.img.alpha)
@@ -624,7 +628,7 @@ export class SectScene extends Phaser.Scene {
 }
 
 export interface BattleData { team: (Disciple | null)[]; maxHp: (number | null)[]; enemies: Enemy[]; /** Đội của tông môn khác, đứng vào chỗ yêu ma */ rivals?: { team: (Disciple | null)[]; maxHp: (number | null)[] }; /** Tên tranh nền */ field: string; land?: LandId; /** Trận đang đánh, tính tới đâu diễn tới đó */ fight: Generator<Ask, BattleResult, Command | undefined>; /** Tới lượt một người phe ta; không trả lệnh thì người đó tự đánh */ ask: (a: Ask) => Promise<Command | undefined>; onRound: (n: number) => void; onDone: (result: BattleResult) => void }
-interface Unit { img: Phaser.GameObjects.Image; bar: Phaser.GameObjects.Rectangle; frame: Phaser.GameObjects.Rectangle; label: Phaser.GameObjects.Text; aura: Phaser.GameObjects.Ellipse; shade: Phaser.GameObjects.Image; relic?: Phaser.GameObjects.Image; weapon?: Phaser.GameObjects.Image; spirit?: Phaser.GameObjects.Image; x: number; y: number; max: number; tall: number; still: string; poses: Poses; color: number; /** Đánh xa: phóng phép chứ không lao tới */ far: boolean; /** Cú bật lùi đang diễn, và lúc nó xong */ reel?: Phaser.Tweens.TweenChain; steady?: Promise<void> }
+interface Unit { img: Phaser.GameObjects.Image; bar: Phaser.GameObjects.Rectangle; frame: Phaser.GameObjects.Rectangle; label: Phaser.GameObjects.Text; aura: Phaser.GameObjects.Ellipse; /** Khí tượng sau lưng */ halo?: Phaser.GameObjects.Image; shade: Phaser.GameObjects.Image; relic?: Phaser.GameObjects.Image; weapon?: Phaser.GameObjects.Image; spirit?: Phaser.GameObjects.Image; x: number; y: number; max: number; tall: number; still: string; poses: Poses; color: number; /** Đánh xa: phóng phép chứ không lao tới */ far: boolean; /** Cú bật lùi đang diễn, và lúc nó xong */ reel?: Phaser.Tweens.TweenChain; steady?: Promise<void> }
 const PLACES = [[610, 590], [540, 760], [430, 540], [340, 670], [250, 800]]
 
 export class BattleScene extends Phaser.Scene {
@@ -659,6 +663,7 @@ export class BattleScene extends Phaser.Scene {
       ensure(this, field), ensure(this, foreground('near', field)), ensure(this, foreground('ru', field)),
       ...[...team, ...(rivals?.team ?? [])].flatMap(d => [d?.artifact, d?.weapon]).map(a => a && ensure(this, gearArt(a))),
       ...[...team, ...(rivals?.team ?? [])].map(d => d?.spirit && ensure(this, `spirit-${d.spirit.kind}`, 256, 256)),
+      ...[...team, ...(rivals?.team ?? [])].map(d => d && haloName(d)).map(n => n && ensure(this, n)),
       ...FX.map(n => ensure(this, `fx-${n}`, FX_H)),
     ])
     if (this.finished) return
@@ -701,7 +706,7 @@ export class BattleScene extends Phaser.Scene {
     this.near.forEach((img, i) => img.setPosition(i === 1 || i === 2 ? right : left, i < 2 ? bottom : top).setScale([ground, ground * 0.8, hang, hang * 0.7][i] / img.width))
   }
 
-  private addUnit(pos: number, key: string, tall: number, max: number, name: string, element: Element, role: Role, gear?: Pick<Disciple, 'artifact' | 'weapon' | 'spirit'>, flip = false) {
+  private addUnit(pos: number, key: string, tall: number, max: number, name: string, element: Element, role: Role, gear?: Pick<Disciple, 'artifact' | 'weapon' | 'spirit' | 'level'>, flip = false) {
     // Màn dọc: dồn hai phe lại gần và giãn theo chiều cao để nhân vật đủ lớn.
     const [wide, low] = PLACES[pos % 5]
     // Hàng gần to hơn hàng xa khoảng 15%.
@@ -724,12 +729,19 @@ export class BattleScene extends Phaser.Scene {
     const spirit = gear?.spirit ? this.add.image(x + (flip ? 1 : -1) * tall * 0.36, y + 6, `spirit-${gear.spirit.kind}@256`).setOrigin(0.5, 0.97).setDepth(y + 1).setFlipX(flip) : undefined
     spirit?.setScale(tall * 0.42 / spirit.height)
     if (spirit && !calm) this.tweens.add({ targets: spirit, scaleY: spirit.scaleY * 1.06, duration: 480 + pos * 50, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' })
-    this.units.set(pos, { img, bar, frame, label, aura, shade, relic, weapon, spirit, x, y, max, tall, still: key, poses: {}, color, far: role === 'phap' || role === 'y' })
+    const ring = gear && haloName(gear), halo = ring ? this.add.image(x, y, ring).setDisplaySize(tall * 1.05, tall * 1.05).setAlpha(0.8).setDepth(y - 2) : undefined
+    if (halo && !calm) this.tweens.add({ targets: halo, angle: 360, duration: 60000, repeat: -1 })
+    this.units.set(pos, { img, bar, frame, label, aura, halo, shade, relic, weapon, spirit, x, y, max, tall, still: key, poses: {}, color, far: role === 'phap' || role === 'y' })
     if (!calm) this.tweens.add({ targets: img, scaleY: scale * 1.025, duration: 700 + pos * 40, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' })
   }
 
-  /** Bóng đi theo người khi lao lên, nhưng nằm yên trên đất khi người nhảy. */
-  update() { for (const u of this.units.values()) u.shade.x = u.img.x }
+  /** Bóng đi theo người khi lao lên, nhưng nằm yên trên đất khi người nhảy. Khí tượng thì luôn ở sau lưng. */
+  update() {
+    for (const u of this.units.values()) {
+      u.shade.x = u.img.x
+      u.halo?.setPosition(u.img.x, u.img.y - u.tall * 0.5)
+    }
+  }
 
   private pose(u: Unit, name?: Pose) { u.img.setTexture((name && u.poses[name]) || u.still) }
   private tween = (cfg: Phaser.Types.Tweens.TweenBuilderConfig) => new Promise<void>(done => { this.tweens.add({ ...cfg, onComplete: () => done() }) })
@@ -813,7 +825,7 @@ export class BattleScene extends Phaser.Scene {
     this.tweens.killTweensOf(u.img)
     u.img.clearTint()
     this.tweens.add({ targets: u.img, alpha: 0, angle: dir * 60, x: `+=${dir * 70}`, duration: 450, ease: 'Quad.easeOut' })
-    for (const part of [u.bar, u.frame, u.label, u.aura, u.shade, u.relic, u.weapon, u.spirit]) part?.setVisible(false)
+    for (const part of [u.bar, u.frame, u.label, u.aura, u.halo, u.shade, u.relic, u.weapon, u.spirit]) part?.setVisible(false)
   }
 
   private async replay() {

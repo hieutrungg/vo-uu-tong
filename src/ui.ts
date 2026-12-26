@@ -1,4 +1,4 @@
-import { ELEMENT_COLOR, PALE, PLOTS, ROAD, SIZE, artUrl, battlefield, buildingName, buildingTier, discipleName, foreground, gearArt, monsterName, tomeName } from './art.ts'
+import { ELEMENT_COLOR, PALE, PLOTS, ROAD, SIZE, artUrl, battlefield, buildingName, buildingTier, discipleName, foreground, gearArt, haloName, monsterName, tomeName, towerField } from './art.ts'
 import type { Mood } from './art.ts'
 import * as g from './game.ts'
 import { play, prefs, setPrefs } from './audio.ts'
@@ -20,6 +20,8 @@ const rate = (n: number) => n.toFixed(1).replace('.', ',')
 type IconName = 'stone' | 'ore' | 'herb' | 'pill' | 'build' | 'disciples' | 'recruit' | 'vault' | 'battle' | 'log'
 const icon = (n: IconName) => `<img class="icon" src="${artUrl(`icon-${n}`)}" alt="">`
 const portrait = (d: Disciple) => `<img class="face r${d.rarity}" style="background:${PALE[d.element]}" src="${artUrl(`${discipleName(d)}-face`)}" alt="">`
+/** Chân dung có khí tượng của cảnh giới phía sau. */
+const haloed = (d: Disciple, face = portrait(d)) => { const ring = haloName(d); return ring ? `<span class="halo" style="background-image:url(${artUrl(ring)})">${face}</span>` : face }
 /** Nguyên người, đứng trong khung .scene. */
 const standing = (d: Disciple, mood: Mood, cls = '', base = '') => `<img class="who ${cls}" src="${artUrl(`${discipleName(d)}-${mood}`)}" alt=""${base && ` style="background-image:url(${artUrl(base)})"`}>`
 /** Cụm cảnh sát ống kính ở hai góc dưới. */
@@ -200,8 +202,8 @@ export function createUi(host: Host) {
   /** Cảnh thiên kiếp. Có kết quả thì sét đánh ba lần rồi mới hiện nét mặt cuối. */
   function kiepScene(d: Disciple, helper: string, success?: boolean) {
     const body = (mood: string, cls = '') => `<img class="who ${cls}" src="${artUrl(`${discipleName(d)}-${mood}`)}" alt="">`
-    const done = success !== undefined
-    return `<div class="kiep ${done ? 'struck' : ''}" style="background-image:url(${artUrl('bg-kiep')})">${done ? body('shock', 'before') + body(success ? 'happy' : 'sad', 'after') : body('calm')}${helper}${done ? [0, 1, 2].map(i => `<img class="bolt b${i}" src="${artUrl('fx-thunder')}" alt="">`).join('') : ''}</div>`
+    const done = success !== undefined, ring = success && haloName(d)
+    return `<div class="kiep ${done ? 'struck' : ''}" style="background-image:url(${artUrl('bg-kiep')})">${ring ? `<img class="ring after" src="${artUrl(ring)}" alt="">` : ''}${done ? body('shock', 'before') + body(success ? 'happy' : 'sad', 'after') : body('calm')}${helper}${done ? [0, 1, 2].map(i => `<img class="bolt b${i}" src="${artUrl('fx-thunder')}" alt="">`).join('') : ''}</div>`
   }
   const helperArt = (s: State, d: Disciple, aid: Aid) => {
     if (!aid) return ''
@@ -263,7 +265,7 @@ export function createUi(host: Host) {
       if (!d) return views.disciples(s, '', '')
       const c = g.combatStats(d), t = g.TRAITS[d.trait], top = d.level >= g.MAX_LEVEL
       const jobs = ([null, 'mine', 'field', 'alchemy'] as (Job | null)[]).map(j => button(`assign|${d.id}|${j ?? ''}`, j ? `${g.JOB_NAMES[j]} ${d.work[j]}` : 'Tu luyện', d.job === j ? 'on' : '', `aria-pressed="${d.job === j}"`)).join('')
-      return [d.name, `<div class="row top">${portrait(d).replace('face', 'face big')}<div class="grow"><p><strong class="t${d.rarity}">${g.RARITIES[d.rarity].name}</strong> · ${g.ROLES[d.role].name}</p><p class="muted">${g.ROLES[d.role].desc}</p><p><b>${g.rootInfo(d).name}</b> ${rootTags(d)}: ${g.rootInfo(d).desc}${d.extra.length ? `. Hệ chính ${g.ELEMENTS[d.element].name} dùng để khắc chế` : ''}</p><p><b>${t.name}:</b> ${t.desc}</p>${d.quirk ? `<p><b class="hot">${g.QUIRKS[d.quirk].name}:</b> ${g.QUIRKS[d.quirk].desc}</p>` : ''}${d.mood ? `<p class="muted">${moodText(d)}.</p>` : ''}</div></div>
+      return [d.name, `<div class="row top">${haloed(d, portrait(d).replace('face', 'face big'))}<div class="grow"><p><strong class="t${d.rarity}">${g.RARITIES[d.rarity].name}</strong> · ${g.ROLES[d.role].name}</p><p class="muted">${g.ROLES[d.role].desc}</p><p><b>${g.rootInfo(d).name}</b> ${rootTags(d)}: ${g.rootInfo(d).desc}${d.extra.length ? `. Hệ chính ${g.ELEMENTS[d.element].name} dùng để khắc chế` : ''}</p><p><b>${t.name}:</b> ${t.desc}</p>${d.quirk ? `<p><b class="hot">${g.QUIRKS[d.quirk].name}:</b> ${g.QUIRKS[d.quirk].desc}</p>` : ''}${d.mood ? `<p class="muted">${moodText(d)}.</p>` : ''}</div></div>
         <dl class="stats"><div><dt>Lực chiến</dt><dd>${num(power(d))}</dd></div><div><dt>Máu</dt><dd>${num(c.hp)}</dd></div><div><dt>Công</dt><dd>${num(c.atk)}</dd></div><div><dt>Thủ</dt><dd>${num(c.def)}</dd></div><div><dt>Tốc</dt><dd>${Math.round(c.spd)}</dd></div></dl>
         <h3>${g.REALMS[d.level]}</h3>${expBar(d)}<p class="muted">${top ? 'Đã tới đỉnh cảnh giới.' : `Tu vi ${num(d.exp)}/${num(g.expNeed(d.level))}, +${rate(g.learnRate(s, d))}/s. Mỗi đan dược +${g.PILL_EXP}.`}</p>
         ${top ? '' : `<div class="row wrap">${button(`pill|${d.id}|1`, `${icon('pill')}Dùng 1`)}${button(`pill|${d.id}|10`, `${icon('pill')}Dùng 10`)}${button(g.isKiep(d) && g.canBreak(d) ? `open|kiep:${d.id}` : `break|${d.id}`, `${g.isKiep(d) ? 'Độ thiên kiếp' : 'Đột phá'} ${cost({ stone: g.breakCost(d.level) })}`, 'main')}</div>`}
@@ -420,10 +422,11 @@ export function createUi(host: Host) {
       const spot = (k: number) => `style="--x:${ROAD[k][0]}%;--y:${ROAD[k][1]}%"`
       const team = s.team.map(id => g.find(s, id)).filter(d => d !== undefined)
       // Mỗi phần truyện một bản đồ, mở theo ải đang xem.
-      const far = i >= g.CORE, here = far === s.stage >= g.CORE && s.stage < g.STAGES.length
-      const road = ROAD.map((_, k) => k >= g.CORE === far ? stop(k) : '').join('') + (here ? `<div class="camp" ${spot(s.stage)}>${team.map(d => standing(d, 'calm')).join('')}</div>` : '')
-      const beyond = s.stage < g.CORE ? '' : `<div class="row">${far ? button(`open|battle:${g.CORE - 1}`, `Về đường núi, ải 1 đến ${g.CORE}`) : button('open|battle', `Lên đường mây, ải ${g.CORE + 1} đến ${g.STAGES.length}`)}</div>`
-      return ['Xuất chiến', `${tabs('battle')}<div class="trail"><div class="road" style="background-image:url(${artUrl(far ? 'bg-hanhtrinh2' : 'bg-hanhtrinh')})">${road}</div></div>${beyond}
+      const maps: [from: number, to: number, name: string, art: string][] = [[0, g.CORE, 'đường núi', 'bg-hanhtrinh'], [g.CORE, g.PART2, 'đường mây', 'bg-hanhtrinh2'], [g.PART2, g.STAGES.length, 'đường biển', 'bg-hanhtrinh3']]
+      const now = maps.findIndex(([, to]) => i < to), [from, to, , map] = maps[now], here = s.stage >= from && s.stage < to
+      const road = ROAD.map((_, k) => k >= from && k < to ? stop(k) : '').join('') + (here ? `<div class="camp" ${spot(s.stage)}>${team.map(d => standing(d, 'calm')).join('')}</div>` : '')
+      const beyond = s.stage < g.CORE ? '' : `<div class="row wrap">${maps.map(([a, b, name], k) => k === now || s.stage < a ? '' : button(`open|battle:${Math.min(s.stage, b - 1)}`, `${k < now ? 'Về' : 'Tới'} ${name}, ải ${a + 1} đến ${b}`)).join('')}</div>`
+      return ['Xuất chiến', `${tabs('battle')}<div class="trail"><div class="road" style="background-image:url(${artUrl(map)})">${road}</div></div>${beyond}
         <p class="muted">Đã có <b>${total}/${3 * g.STAGES.length} sao</b>.${gift ? ` Đủ ${gift[0]} sao được tặng pháp bảo <b class="t${gift[1]}">${g.RARITIES[gift[1]].name}</b>.` : ' Đã nhận hết quà mốc sao.'}</p>
         ${banner(battlefield(i), `${corners(battlefield(i))}<h3>Ải ${i + 1}/${g.STAGES.length}: ${st.name}${st.boss ? ' (thủ lĩnh)' : ''}</h3>`)}<div class="row"><p class="muted grow">${st.story}</p>${next ? '' : button(`story|${g.chapterOf(i)}`, 'Đọc lại chuyện')}</div>${landBox(st.land)}
         ${foesBox(foes)}
@@ -435,7 +438,7 @@ export function createUi(host: Host) {
     tower(s) {
       if (s.stage < g.TOWER_STAGE) return ['Xuất chiến', `${tabs('tower')}${banner('bg-thap', '<h3>Tháp Trấn Yêu</h3>')}<p>Cửa tháp khóa bằng một ổ khóa và một tờ giấy: "Vượt ải ${g.TOWER_STAGE} rồi hãy quay lại".</p>`]
       const foes = g.towerEnemies(s.tower, g.hardness(s)), w = g.towerReward(s.tower)
-      return ['Xuất chiến', `${tabs('tower')}${banner('bg-thap', `${corners('bg-thap')}<h3>Tầng ${s.tower + 1}${w.rarity === null ? '' : ' (thủ lĩnh)'}</h3>`)}<p class="muted">Tháp không có tầng cuối, người xây tháp quên mất chỗ dừng. Cứ 5 tầng gặp một thủ lĩnh giữ pháp bảo.</p>${landBox(g.towerLand(s.tower))}
+      return ['Xuất chiến', `${tabs('tower')}${banner(towerField(s.tower), `${corners('bg-thap')}<h3>Tầng ${s.tower + 1}${w.rarity === null ? '' : ' (thủ lĩnh)'}</h3>`)}<p class="muted">Tháp không có tầng cuối, người xây tháp quên mất chỗ dừng. Cứ 5 tầng gặp một thủ lĩnh giữ pháp bảo.</p>${landBox(g.towerLand(s.tower))}
         ${foesBox(foes)}
         <p>${foesPower(foes)} · Thưởng ${cost(w)} ${icon('pill')}${num(w.pill)} và ${num(w.exp)} tu vi mỗi người${w.rarity === null ? '' : `, một pháp bảo <b class="t${w.rarity}">${g.RARITIES[w.rarity].name}</b>`}</p>
         ${lineup(s, 'fight|tower', foes)}`]
@@ -618,7 +621,7 @@ export function createUi(host: Host) {
     climb(s, arg, i) {
       const w = g.towerReward(+i)
       if (arg !== 'win') return views.result(s, 'tower', i)
-      return ['Lên tầng!', `${afterBattle(s, 'bg-thap', true)}<p>Đã vượt tầng ${+i + 1} Tháp Trấn Yêu.</p><p class="prize">${cost(w)} ${icon('pill')}${num(w.pill)} <span>+${num(w.exp)} tu vi mỗi người</span></p>${w.rarity === null ? '' : `<p>Nhận một pháp bảo <b class="t${w.rarity}">${g.RARITIES[w.rarity].name}</b>, đã cất vào bảo khố.</p>`}<div class="foot">${button('close', 'Về tông môn')}${button('open|tower', 'Lên tầng tiếp', 'main')}</div>`]
+      return ['Lên tầng!', `${afterBattle(s, towerField(+i), true)}<p>Đã vượt tầng ${+i + 1} Tháp Trấn Yêu.</p><p class="prize">${cost(w)} ${icon('pill')}${num(w.pill)} <span>+${num(w.exp)} tu vi mỗi người</span></p>${w.rarity === null ? '' : `<p>Nhận một pháp bảo <b class="t${w.rarity}">${g.RARITIES[w.rarity].name}</b>, đã cất vào bảo khố.</p>`}<div class="foot">${button('close', 'Về tông môn')}${button('open|tower', 'Lên tầng tiếp', 'main')}</div>`]
     },
 
     result(s, arg, i) {
@@ -627,8 +630,8 @@ export function createUi(host: Host) {
       const late = x && !x.win && x.fallen < x.size
       const fresh = [2, 4].filter(b => gained & b).length, mask = s.stars[+i] ?? 0
       const starBox = `<ul class="goals">${g.STARS.map((x, k) => `<li class="${mask >> k & 1 ? 'got' : ''}"><i class="star"></i>${x}${gained >> k & 1 ? ' <small class="good">mới đạt</small>' : ''}</li>`).join('')}</ul>${fresh ? `<p class="prize">Thưởng sao ${cost({ stone: half.stone * fresh, ore: half.ore * fresh })}</p>` : ''}${f?.gift === undefined ? '' : `<p>Đủ mốc sao, nhận một pháp bảo <b class="t${f.gift}">${g.RARITIES[f.gift].name}</b>, đã cất vào bảo khố.</p>`}`
-      return [win ? 'Đại thắng!' : 'Tạm lui', afterBattle(s, arg === 'tower' ? 'bg-thap' : battlefield(+i), win) + (win
-        ? `<p>Đã vượt ải ${+i + 1}: ${g.STAGES[+i].name}.</p>${starBox}${f?.first === false ? '' : `<p class="prize">${cost(w)} <span>+${num(w.exp)} tu vi mỗi người</span></p><p>Nhận ${spoils(+i)}</p>${+i + 1 === g.STAGES.length ? '<p>Tiểu Hoa đã về chuồng, béo hơn trước. Vụ án khép lại, lần này là thật.</p>' : +i >= g.CORE ? '' : +i + 1 === g.CORE ? '<p>Ma Tôn cúi đầu nhận lỗi vụ mất gà. Vô Ưu Tông từ nay vang danh thiên hạ!</p><p class="muted">Tháp Trấn Yêu vẫn còn tầng, nghe nói có người sắp phi thăng, còn chuồng gà thì lại vắng thêm một con.</p>' : `<p>Đại Điện giờ có thể lên cấp ${+i + 2}.</p>`}`}<div class="foot">${button('close', 'Về tông môn', 'main')}${mask === 7 ? '' : button(`open|battle:${+i}`, 'Đánh lại lấy sao')}${+i + 1 >= g.CORE ? button('open|path', 'Danh tiếng, phi thăng') : ''}</div>`
+      return [win ? 'Đại thắng!' : 'Tạm lui', afterBattle(s, arg === 'tower' ? towerField(+i) : battlefield(+i), win) + (win
+        ? `<p>Đã vượt ải ${+i + 1}: ${g.STAGES[+i].name}.</p>${starBox}${f?.first === false ? '' : `<p class="prize">${cost(w)} <span>+${num(w.exp)} tu vi mỗi người</span></p><p>Nhận ${spoils(+i)}</p>${+i + 1 === g.STAGES.length ? '<p>Long Vương ở lại ăn cơm, bếp phải kê thêm một cái chum. Vụ quả trứng khép lại, trong chuồng cũng hết trứng rồi.</p>' : +i + 1 === g.PART2 ? '<p>Tiểu Hoa đã về chuồng, béo hơn trước. Vụ án khép lại, lần này là thật.</p>' : +i >= g.CORE ? '' : +i + 1 === g.CORE ? '<p>Ma Tôn cúi đầu nhận lỗi vụ mất gà. Vô Ưu Tông từ nay vang danh thiên hạ!</p><p class="muted">Tháp Trấn Yêu vẫn còn tầng, nghe nói có người sắp phi thăng, còn chuồng gà thì lại vắng thêm một con.</p>' : `<p>Đại Điện giờ có thể lên cấp ${+i + 2}.</p>`}`}<div class="foot">${button('close', 'Về tông môn', 'main')}${mask === 7 ? '' : button(`open|battle:${+i}`, 'Đánh lại lấy sao')}${+i + 1 >= g.CORE ? button('open|path', 'Danh tiếng, phi thăng') : ''}</div>`
         : `${late ? `<p class="land">Hết ${g.MAX_ROUNDS} hiệp mà địch vẫn còn đứng nên tính là thua. Đội trụ được nhưng thiếu sát thương: thêm Kiếm Tu hoặc Pháp Tu, và hạ Y Tu địch trước.</p>` : ''}<p>Không mất gì ngoài chút thể diện. Vài cách để mạnh hơn:</p><ul class="tips"><li>Dùng đan dược và đột phá cảnh giới.</li><li>Ba người mang cùng bộ pháp bảo thì cả đội mạnh thêm.</li><li>Luyện pháp bảo và truyền công pháp hợp hệ.</li><li>Xếp người có ngũ hành khắc chế địch.</li><li>Đọc địa thế của ải, có đội hợp chỗ này mà không hợp chỗ kia.</li><li>Đọc chiêu của địch: Thể Tu chặn nhảy hàng, Y Tu giải độc, Pháp Tu phá giáp đá.</li><li>Đổi trận pháp cho hợp đội.</li><li>Nâng Dẫn Tiên Đài để mời được người phẩm chất cao hơn.</li></ul><div class="foot">${button('open|disciples', 'Xem đệ tử')}${button(`open|${arg === 'tower' ? 'tower' : `battle:${+i}`}`, 'Xếp lại đội', 'main')}</div>`)]
     },
 
@@ -727,7 +730,7 @@ export function createUi(host: Host) {
         const aid: Aid = kind === 'guard' ? { guard: +id } : kind === 'relic' ? { relic: +id } : kind === 'elixir' ? { elixir: true } : null
         // Pháp bảo hy sinh sẽ biến mất, nên lấy hình trước khi sét đánh
         const helper = d ? helperArt(s, d, aid) : '', r = g.breakthrough(s, +a, Math.random, aid)
-        if (!kiep || r.error) { attempt(r.error, d && `${d.name} đột phá thành ${g.REALMS[d.level]}`, 'rise', d && portrait(d), d && `Lực chiến giờ là ${num(power(d))}.`); break }
+        if (!kiep || r.error) { attempt(r.error, d && `${d.name} đột phá thành ${g.REALMS[d.level]}`, 'rise', d && haloed(d), d && `Lực chiến giờ là ${num(power(d))}.`); break }
         if (act === wish) wish = ''
         host.changed()
         hudHold = performance.now() + REVEAL
