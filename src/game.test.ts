@@ -788,6 +788,7 @@ function play(seed: number, hours: number, stages = 10, trade = true, start?: g.
         else { g.transfer(s, worst.id, best.id); g.dismiss(s, worst.id) }
       }
     }
+    if (s.siege && !s.siege.ids.length) g.postBest(s)
     while (s.cases.length) { const free = g.caseInfo(s.cases[0]).choices.flatMap((c, i) => (g.choiceBlock(s, c) ? [] : [i])); g.judge(s, 0, free[Math.floor(r() * free.length)]) }
     s.team = g.autoTeam(s, s.stage < g.STAGES.length ? g.stageEnemies(s.stage, g.hardness(s)) : g.towerEnemies(s.tower, g.hardness(s)))
     s.formation = [...g.FORMATIONS].reverse().find(f => s.stage >= f.stage && (!f.ok || f.ok(g.seated(s))))?.id ?? null
@@ -1043,4 +1044,85 @@ test('gợi ý: bảo khố đầy thì không khuyên luyện thêm', () => {
 
 test('bí cảnh: yêu thú giữ của không có ai hồi máu, kẻo ba người đánh mãi tới hết hiệp', () => {
   for (const p of g.SECRET_REALMS) assert.ok(p.foes.every(([, role]) => role !== 'y'), p.name)
+})
+
+/** Tông môn đủ mạnh để có yêu ma kéo tới, đang có một đợt ở nơi cho trước. */
+function besieged(at: g.Target, seed = 5) {
+  const r = seeded(seed), s = g.newGame(0, r)
+  s.stage = 5
+  g.tick(s, 1000, r)
+  s.siege = { at, left: g.WARN, pack: 0, ids: [] }
+  return { s, r }
+}
+test('công sơn: báo trước, đi vắng cả buổi thì yêu ma vẫn đứng đợi, bản lưu cũ đọc được', () => {
+  const r = seeded(3), s = g.newGame(0, r)
+  g.tick(s, 3600_000, r)
+  assert.equal(s.siege, null) // chưa tới ải SIEGE_STAGE
+  s.stage = g.SIEGE_STAGE
+  g.tick(s, 7200_000, r)
+  assert.equal(s.siege!.left, g.WARN)
+  assert.equal(g.nextGoal(s).panel, 'siege')
+  g.tick(s, 12 * 3600_000, r)
+  assert.ok(s.siege!.left >= g.WARN - 10)
+  const { siege, nextSiege, broken, ...old } = s, back = g.parseSave(JSON.stringify(old))!
+  assert.deepEqual([back.siege, back.broken], [null, {}])
+  assert.ok(siege && nextSiege <= 0 && broken)
+})
+test('công sơn: yêu ma nào kéo tới cũng là loài riêng và có tranh đúng hệ', () => {
+  const { s } = besieged('mine')
+  g.STAGES.forEach((_, pack) => {
+    for (const e of g.siegeFoes(s, { ...s.siege!, pack })) {
+      assert.ok(['bird', 'snake', 'crab'].includes(e.kind) && !e.elite)
+      for (const pose of ['', '-hurt']) assert.ok(existsSync(new URL(`./assets/art/mon-${e.kind}-${e.element}${pose}.webp`, import.meta.url)), `thiếu tranh ${e.kind} ${e.element}${pose}`)
+    }
+  })
+})
+
+test('công sơn: bỏ mặc thì nơi đó bị phá, làm chậm đúng một lúc rồi tự lành', () => {
+  const { s, r } = besieged('mine')
+  g.assign(s, s.disciples[0].id, 'mine')
+  const { stone } = g.rates(s)
+  s.siege!.left = 1
+  g.tick(s, s.last + 1000, r)
+  assert.equal(s.siege, null)
+  assert.ok(s.broken.mine! > 0 && s.nextSiege > 0)
+  assert.ok(Math.abs(g.rates(s).stone / stone - (1 - g.HURT)) < 1e-9)
+  // Đi vắng gấp đôi thời gian sửa thì chỉ chậm trong nửa đầu
+  const span = s.broken.mine! * 2
+  assert.ok(Math.abs(g.rates(s, span).stone / stone - (1 - g.HURT / 2)) < 1e-9)
+  s.nextSiege = 1e9
+  g.tick(s, s.last + span * 1000, r)
+  assert.deepEqual(s.broken, {})
+  assert.equal(g.rates(s).stone, stone)
+})
+test('công sơn: lò rèn và chợ bị phá thì đóng cửa, không trừ tiền', () => {
+  const { s, r } = besieged('smith')
+  Object.assign(s, { stone: 1e6, ore: 1e6 })
+  s.broken = { smith: 60, market: 60 }
+  assert.ok(g.forge(s, r).error && g.forgeWeapon(s, 'guom', r).error && g.buy(s, 'ore') && g.sell(s, 'ore') && g.buyRare(s))
+  assert.deepEqual([s.stone, s.ore], [1e6, 1e6])
+  s.broken = {}
+  assert.equal(g.forge(s, r).error, null)
+  assert.equal(g.buy(s, 'ore'), null)
+})
+test('công sơn: cử người giữ thì tới giờ tự đánh, thắng có thưởng đúng một lần', () => {
+  const { s, r } = besieged('field'), [a, b] = s.disciples
+  for (const d of s.disciples) d.level = 9
+  assert.ok(g.siegeBout(s, r) === 'Chưa cử ai ra giữ' && g.post(s, 999))
+  for (const d of s.disciples) assert.equal(g.post(s, d.id), null)
+  assert.equal(g.post(s, b.id), null) // bấm lần nữa là cho về
+  assert.deepEqual([g.isGuard(s, a.id), g.isGuard(s, b.id)], [true, false])
+  // Đang giữ mà đi bí cảnh thì không còn tính là người giữ
+  assert.equal(g.depart(s, 0, [a.id], r), null)
+  assert.equal(g.siegeTeam(s).includes(a.id), false)
+  s.trips = []
+  assert.equal(g.postBest(s), null)
+  const { stone } = s, prize = g.siegeReward(s), mats = Object.values(s.mats).reduce((n, x) => n + x)
+  s.siege!.left = 1
+  g.tick(s, s.last + 1000, r)
+  assert.equal(s.siege, null)
+  assert.deepEqual(s.broken, {})
+  assert.ok(Math.abs(s.stone - stone - prize.stone) < 1e-6)
+  assert.equal(Object.values(s.mats).reduce((n, x) => n + x), mats + 1)
+  assert.ok(g.post(s, a.id) && g.postBest(s))
 })

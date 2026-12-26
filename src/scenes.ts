@@ -1,11 +1,11 @@
 import Phaser from 'phaser'
 import { play } from './audio.ts'
-import { BUILDING_ORIGIN, COURT, ELEMENT_COLOR, FALLS, GATE, HOME, HORIZON, ISLES, LANDABLE, PEN, PERCHES, PETS, PROPS, SITES, SIZE, TOOLS, WORLD, artUrl, buildingName, buildingTier, discipleName, foreground, gearArt, ground, monsterName, poseName, propSpot } from './art.ts'
+import { BUILDING_ORIGIN, COURT, ELEMENT_COLOR, FALLS, FRONTS, GATE, HOME, HORIZON, ISLES, LANDABLE, PEN, PERCHES, PETS, PROPS, SITES, SIZE, TOOLS, WORLD, artUrl, buildingName, buildingTier, discipleName, foreground, gearArt, ground, monsterName, poseName, propSpot } from './art.ts'
 import type { Isle, Pose } from './art.ts'
 import { covers, wander } from './flight.ts'
 import type { Spot } from './flight.ts'
-import { BUILDINGS, JOB_NAMES, canBreak, isAway, isJob, isKiep, workers } from './game.ts'
-import type { Ask, BattleResult, BuildingId, Command, Disciple, Element, Enemy, Job, LandId, Role, State, Trait } from './game.ts'
+import { BUILDINGS, JOB_NAMES, WARN, canBreak, isAway, isGuard, isJob, isKiep, siegeFoes, targetName, workers } from './game.ts'
+import type { Ask, BattleResult, BuildingId, Command, Disciple, Element, Enemy, Job, LandId, Role, Siege, State, Target, Trait } from './game.ts'
 
 const FONT = '"Charm", serif'
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -127,7 +127,12 @@ const FLY_SPEED = 420, FLY_HIGH = 70, FLY_LAND = 250
 /** Nhịp bồng bềnh của một đảo. Đảo chính đứng yên vì công trình và cây đá trên đó đứng yên. */
 const bob = (isle: Isle, t: number) => (isle === HOME || calm ? 0 : Math.sin(t * 0.7 + isle.x * 0.7 + isle.y) * 9)
 
-interface Actor { d: Disciple; img: Phaser.GameObjects.Image; /** Linh sủng chạy theo sau */ spirit: Phaser.GameObjects.Image; shade: Phaser.GameObjects.Image; /** Mây dưới chân, chỉ hiện khi bay */ cloud: Phaser.GameObjects.Image; /** Đảo đang đứng; đang bay thì là đảo vừa rời cho tới khi lên hẳn, rồi là đảo sắp tới */ isle: Isle; /** 0 là chạm đất, 1 là đang bay hẳn */ lift: number; /** Tỉ lệ hình khi đứng dưới đất */ size: number; /** Đồ nghề, chỉ hiện khi đang làm việc */ tool: Phaser.GameObjects.Image; /** Bảng nhỏ trên đầu người có việc: đang tới đâu, đang làm gì */ tag: Phaser.GameObjects.Text; x: number; y: number; /** Các điểm còn phải đi qua */ path: Spot[]; wait: number; job: string; /** Đang lên đường đi bí cảnh, vào tới cổng thì biến mất */ leaving: boolean; phase: number; /** Khóa ảnh đứng yên, rỗng khi chưa nạp xong */ still: string; poses: Poses }
+/** Đội hình trên trời của năm yêu ma và năm người giữ: lệch ra xa đảo bao nhiêu, lệch dọc bao nhiêu. */
+const RANKS = [[0, 0], [30, -115], [30, 115], [130, -60], [130, 60]]
+/** Yêu ma dừng cách nơi bị nhắm chừng này, người giữ đứng gần hơn. */
+const FOE_AT = 520, GUARD_AT = 190
+
+interface Actor { d: Disciple; img: Phaser.GameObjects.Image; /** Linh sủng chạy theo sau */ spirit: Phaser.GameObjects.Image; shade: Phaser.GameObjects.Image; /** Mây dưới chân, chỉ hiện khi bay */ cloud: Phaser.GameObjects.Image; /** Đảo đang đứng; đang bay thì là đảo vừa rời cho tới khi lên hẳn, rồi là đảo sắp tới */ isle: Isle; /** 0 là chạm đất, 1 là đang bay hẳn */ lift: number; /** Tỉ lệ hình khi đứng dưới đất */ size: number; /** Đồ nghề, chỉ hiện khi đang làm việc */ tool: Phaser.GameObjects.Image; /** Bảng nhỏ trên đầu người có việc: đang tới đâu, đang làm gì */ tag: Phaser.GameObjects.Text; x: number; y: number; /** Các điểm còn phải đi qua */ path: Spot[]; wait: number; /** Nghề đang làm, hoặc 'guard' khi đang bay chắn trước một đảo */ job: string; /** Đang lên đường đi bí cảnh, vào tới cổng thì biến mất */ leaving: boolean; phase: number; /** Khóa ảnh đứng yên, rỗng khi chưa nạp xong */ still: string; poses: Poses }
 
 export class SectScene extends Phaser.Scene {
   private actors = new Map<number, Actor>()
@@ -254,6 +259,10 @@ export class SectScene extends Phaser.Scene {
     }
   }
 
+  /** Đám yêu ma đang kéo tới */
+  private horde?: { siege: Siege; sign: Phaser.GameObjects.Text; foes: { img: Phaser.GameObjects.Image; cloud: Phaser.GameObjects.Image }[]; x: number; y: number }
+  /** Bảng và mây đen còn lởn vởn ở nơi đang sửa */
+  private wrecks = new Map<Target, { sign: Phaser.GameObjects.Text; smoke: Phaser.GameObjects.Image }>()
   private bolt?: Phaser.GameObjects.Image
   private due = false
   private homeY = HOME.y - HOME.size * 0.04
@@ -317,16 +326,64 @@ export class SectScene extends Phaser.Scene {
       if (isAway(s, d.id)) continue
       const a = this.actors.get(d.id)
       if (!a) { void this.addActor(d, s); continue }
-      const job = d.job ?? '', spot = this.spot(d, s), end: Spot = a.path.at(-1) ?? a
+      const job = isGuard(s, d.id) ? 'guard' : d.job ?? '', spot = this.spot(d, s), end: Spot = a.path.at(-1) ?? a
       // Đang ở đâu cũng bay thẳng tới chỗ làm, thôi việc thì bay về sân. Bật giảm chuyển động thì có mặt luôn.
-      if (job !== a.job || a.leaving) { if (calm) Object.assign(a, spot ?? this.stroll(), { path: [] }); else a.path = [{ ...(spot ?? this.stroll()), fly: HOME }] }
-      else if (spot && (end.x !== spot.x || end.y !== spot.y)) a.path = [...a.path.slice(0, -1), { ...spot, fly: end.fly }]
+      if (job !== a.job || a.leaving) { if (calm) Object.assign(a, spot ?? this.stroll(), { path: [] }); else a.path = [{ fly: HOME, ...(spot ?? this.stroll()) }] }
+      else if (spot && (end.x !== spot.x || end.y !== spot.y)) a.path = [...a.path.slice(0, -1), { fly: end.fly, ...spot }]
       a.job = job
       a.leaving = false
     }
     this.afar = new Set(s.disciples.filter(d => isAway(s, d.id)))
     this.syncPen(s)
+    this.syncSiege(s)
     void this.syncOmen(s.disciples.some(d => isKiep(d) && canBreak(d)))
+  }
+
+  private syncSiege(s: State) {
+    for (const [at, w] of this.wrecks) if (!s.broken[at]) { this.unsign(w.sign); w.smoke.destroy(); this.wrecks.delete(at) }
+    for (const at of Object.keys(s.broken) as Target[]) if (!this.wrecks.has(at) && this.textures.exists('prop-cloud@256')) {
+      const { x, y } = FRONTS[at], smoke = this.add.image(x, y - 130, 'prop-cloud@256').setOrigin(0.5, 0.756).setDisplaySize(340, 340).setTint(0x54405f).setAlpha(0.95).setDepth(13500)
+      if (!calm) this.tweens.add({ targets: smoke, y: y - 150, duration: 2600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' })
+      this.wrecks.set(at, { sign: this.sign(x, y - 215, 'Đang sửa'), smoke })
+    }
+    if (this.horde && this.horde.siege !== s.siege) {
+      const { foes, sign } = this.horde, gone = foes.flatMap(f => [f.img, f.cloud])
+      this.unsign(sign)
+      for (const f of foes) f.img.disableInteractive()
+      this.tweens.add({ targets: gone, alpha: 0, duration: calm ? 0 : 900, onComplete: () => gone.forEach(o => o.destroy()) })
+      this.horde = undefined
+    }
+    if (!s.siege || this.horde) return
+    const horde: SectScene['horde'] = this.horde = { siege: s.siege, sign: this.sign(0, 0, ''), foes: [], x: 0, y: 0 }, side = FRONTS[s.siege.at].side
+    this.moveHorde(0, 1)
+    void Promise.all(siegeFoes(s, s.siege).map(e => ensure(this, monsterName(e), MONSTER_H / 2))).then(keys => {
+      if (this.horde !== horde) return
+      horde.foes = keys.map(key => {
+        const cloud = this.add.image(0, 0, 'prop-cloud@256').setOrigin(0.5, 0.756).setDisplaySize(190, 190).setTint(0x54405f).setFlipX(side > 0)
+        const img = this.add.image(0, 0, key).setOrigin(0.5, 0.94).setScale(0.8).setFlipX(side < 0)
+        this.clickable(img, new Phaser.Geom.Rectangle(0, 0, img.width, img.height), 'siege')
+        return { img, cloud }
+      })
+      this.moveHorde(0, 1)
+    })
+  }
+  /** Mây đen hạ dần từ trên cao xuống trước đảo, tới nơi đúng lúc hết giờ. ease là phần quãng đường đi trong khung hình này. */
+  private moveHorde(t: number, ease: number, big = 1) {
+    if (!this.horde) return
+    const { siege, sign, foes } = this.horde, { x, y, side } = FRONTS[siege.at], far = calm ? 0 : Math.max(0, siege.left / WARN)
+    // Giờ chỉ đếm mỗi giây một lần, nên đuổi dần theo cho khỏi giật.
+    this.horde.x += (x + side * (FOE_AT + 900 * far) - this.horde.x) * ease
+    this.horde.y += (y - 60 - 1500 * far - this.horde.y) * ease
+    sign.setText(`Yêu ma tới ${targetName(siege.at)} · ${Math.floor(siege.left / 60)}:${String(Math.max(0, Math.floor(siege.left % 60))).padStart(2, '0')}`).setPosition(this.horde.x + side * 60, this.horde.y - 290)
+    for (const [i, f] of foes.entries()) {
+      const [dx, dy] = RANKS[i], fx = this.horde.x + side * dx * 1.4, fy = this.horde.y + dy * 1.2 + (calm ? 0 : Math.sin(t * 1.7 + i * 1.9) * 9)
+      f.img.setPosition(fx, fy).setAngle(calm ? 0 : Math.sin(t * 2.3 + i) * 3).setScale(0.8 * big).setDepth(13200 + dy)
+      f.cloud.setPosition(fx, fy + 6).setDisplaySize(190 * big, 190 * big).setDepth(13200.1 + dy)
+    }
+  }
+  private unsign(text: Phaser.GameObjects.Text) {
+    this.labels = this.labels.filter(l => l.text !== text)
+    text.destroy()
   }
 
   /** Có người chờ thiên kiếp thì sét đánh trên Độ Kiếp Đài, nhìn từ xa cũng thấy. */
@@ -399,7 +456,11 @@ export class SectScene extends Phaser.Scene {
     this.clickable(img, new Phaser.Geom.Rectangle(0.19 * TILE, 0.23 * TILE, 0.62 * TILE, 0.61 * TILE), id === 'recruit' || id === 'inn' ? id : `building:${id}`, id === 'hall' ? ISLES[0] : undefined)
   }
 
-  private spot(d: Disciple, s: State) {
+  private spot(d: Disciple, s: State): Spot | null {
+    if (s.siege && isGuard(s, d.id)) {
+      const { isle, x, y, side } = FRONTS[s.siege.at], [dx, dy] = RANKS[s.siege.ids.filter(id => isGuard(s, id)).indexOf(d.id)]
+      return { x: x + side * (GUARD_AT + 130 - dx), y: y + dy, fly: isle }
+    }
     if (!d.job || !isJob(d.job)) return null
     const i = workers(s, d.job).indexOf(d), site = SITES[d.job]
     const [dx, dy] = d.job === 'field' ? [[-115, 6], [0, 66], [115, 6], [0, -40], [62, 98]][i] : [[-85, 72], [85, 76], [0, 112], [-130, 50], [130, 50]][i]
@@ -418,7 +479,7 @@ export class SectScene extends Phaser.Scene {
     const cloud = this.add.image(at.x, at.y, 'prop-cloud@256').setOrigin(0.5, 0.756).setVisible(false)
     const spirit = this.add.image(at.x, at.y, '__DEFAULT').setVisible(false)
     const tag = this.add.text(at.x, at.y, '', { fontFamily: '"Be Vietnam Pro"', fontSize: '17px', color: '#fff6e0', backgroundColor: '#1e1b1acc', padding: { x: 7, y: 1 } }).setOrigin(0.5, 1).setDepth(15001).setResolution(2).setVisible(false)
-    const a: Actor = { d, tag, img, spirit, shade, cloud, isle: back ? GATE.isle : HOME, lift: 0, size: 0, tool, x: at.x, y: at.y, path: back ? [foot, { ...home, fly: HOME }] : [], wait: Math.random() * 3, job: d.job ?? '', leaving: false, phase: Math.random() * 6, still: '', poses: {} }
+    const a: Actor = { d, tag, img, spirit, shade, cloud, isle: back ? GATE.isle : HOME, lift: 0, size: 0, tool, x: at.x, y: at.y, path: back ? [foot, { ...home, fly: HOME }] : [], wait: Math.random() * 3, job: isGuard(s, d.id) ? 'guard' : d.job ?? '', leaving: false, phase: Math.random() * 6, still: '', poses: {} }
     if (back) img.setAlpha(0)
     this.actors.set(d.id, a)
     const key = await ensure(this, discipleKey(d), DISCIPLE_H / 2)
@@ -476,7 +537,7 @@ export class SectScene extends Phaser.Scene {
   }
 
   /** Chân đang ở độ cao nào: nhấp nhô theo đảo khi đứng, theo mây khi bay. */
-  private feet = (a: Actor, t: number) => a.y + bob(a.isle, t) * (1 - a.lift) - (FLY_HIGH + Math.sin(t * 2.2 + a.phase) * 5) * a.lift
+  private feet = (a: Actor, t: number) => a.y + bob(a.isle, t) * (1 - a.lift) - (FLY_HIGH + (calm ? 0 : Math.sin(t * 2.2 + a.phase) * 5)) * a.lift
 
   private hush() { this.bubble?.text.destroy(); this.bubble = undefined }
 
@@ -492,7 +553,9 @@ export class SectScene extends Phaser.Scene {
       const entering = a.leaving && !a.path.length
       a.img.setAlpha(Phaser.Math.Clamp(a.img.alpha + (entering ? -2 : 2) * dt, 0, 1))
       if (entering && !a.img.alpha) { this.drop(a); continue }
-      a.lift = fly ? Math.min(1, a.lift + dt, dist / FLY_LAND) : 0
+      const guard = a.job === 'guard' && !a.leaving
+      // Người giữ đảo tới nơi vẫn đứng trên mây.
+      a.lift = guard ? Math.min(1, a.lift + dt) : fly ? Math.min(1, a.lift + dt, dist / FLY_LAND) : 0
       // Đổi đảo lúc đang bay hẳn thì nhịp bồng bềnh của hai đảo không làm hình giật.
       if (fly && a.lift === 1) a.isle = fly
       if (dist > 2) {
@@ -510,6 +573,7 @@ export class SectScene extends Phaser.Scene {
         if (fly) a.isle = fly
         a.path.shift()
       } else if (a.leaving) hop = (1 - a.img.alpha) * 60
+      else if (guard) a.img.setFlipX(!!this.horde && FRONTS[this.horde.siege.at].side < 0)
       else if (a.job) {
         lean = Math.sin(t * 5 + a.phase) * 6
         this.work(a, t)
@@ -529,9 +593,10 @@ export class SectScene extends Phaser.Scene {
       if (a.shade.texture.key !== ground) a.shade.setTexture(ground).setOrigin(0.5, ground === 'shade' ? 0.5 : 0.8).setDisplaySize(ground === 'shade' ? 64 : 78, ground === 'shade' ? 24 : 78)
       a.shade.setPosition(a.x, land).setAlpha((1 - lift) * a.img.alpha)
       const job = a.job as Job
-      a.tag.setVisible((a.leaving ? !!a.path[0]?.fly : !!job) && !!a.still && zoom >= FAR && this.bubble?.actor !== a)
-      if (a.tag.visible) a.tag.setText(a.leaving ? 'Đang tới Cổng Bí Cảnh' : a.path.length ? `Đang tới ${BUILDINGS[job].name}` : JOB_NAMES[job]).setPosition(a.x, y - 88).setScale(near)
+      a.tag.setVisible((a.leaving || guard ? !!a.path[0]?.fly : !!job) && !!a.still && zoom >= FAR && this.bubble?.actor !== a)
+      if (a.tag.visible) a.tag.setText(a.leaving ? 'Đang tới Cổng Bí Cảnh' : guard ? 'Đang ra giữ đảo' : a.path.length ? `Đang tới ${BUILDINGS[job].name}` : JOB_NAMES[job]).setPosition(a.x, y - 88).setScale(near)
     }
+    this.moveHorde(t, Math.min(1, dt * 2), Math.min(big, 2))
     for (const { text, when } of this.labels) text.setScale(near).setVisible(!when || (when === 'far') === zoom < FAR)
     this.bolt?.setVisible(this.due && (calm || t % 3.5 < 0.5)).setAlpha(calm ? 1 : 0.55 + 0.45 * Math.sin(t * 25))
     if (!calm) {

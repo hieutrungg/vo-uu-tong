@@ -9,8 +9,8 @@ export const MOODS = ['calm', 'happy', 'angry', 'shock', 'sad']
 /** Sáu dáng trong pose-*.png theo thứ tự đọc. */
 export const POSES = ['walk1', 'walk2', 'strike', 'skill', 'hurt', 'sit']
 const KINDS = { beast: ['moc', 'thuy', 'hoa', 'tho'], ghost: ['kim', 'moc', 'thuy', 'hoa', 'tho'], golem: ['kim', 'thuy', 'hoa', 'tho'] }
-/** Đuôi 2 là yêu ma bậc hai của phần hai, cùng thứ tự hệ. */
-export const MONSTERS = { ...KINDS, ...Object.fromEntries(Object.entries(KINDS).map(([kind, els]) => [`${kind}2`, els])) }
+/** Đuôi 2 là yêu ma bậc hai của phần hai, cùng thứ tự hệ. Ba loài cuối chỉ đi công sơn, mỗi loài cùng hệ với loài nó thay (RAIDERS trong src/game.ts). */
+export const MONSTERS = { ...KINDS, ...Object.fromEntries(Object.entries(KINDS).map(([kind, els]) => [`${kind}2`, els])), bird: KINDS.beast, snake: KINDS.ghost, crab: KINDS.golem }
 /** Ảnh lưới: số cột và tên từng ô theo thứ tự đọc. */
 export const GRIDS = {
   artifacts: { cols: 3, size: 160, names: ['kiem', 'giap', 'kinh', 'linh', 'holo', 'luan'].map(n => `art-${n}`) },

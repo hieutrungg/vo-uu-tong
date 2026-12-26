@@ -8,7 +8,7 @@ import { initAudio, music, play } from './audio.ts'
 import { battlefield } from './art.ts'
 import { askCommand } from './command.ts'
 import { playComic } from './comic.ts'
-import { ASCENSION, CORE, ENDING, FINALE, LANDS, SECRET_REALMS, STAGES, ascend, chapterOf, doorBout, dueEnding, enterDoor, fight, find, newGame, parseSave, seated, stageBout, tick, towerBout, tripTeam } from './game.ts'
+import { ASCENSION, CORE, ENDING, FINALE, LANDS, SECRET_REALMS, STAGES, ascend, chapterOf, doorBout, dueEnding, enterDoor, fight, find, newGame, parseSave, seated, siegeBout, siegeTeam, stageBout, tick, towerBout, tripTeam } from './game.ts'
 import type { BattleResult, BoonId, Bout, Command, Disciple, Enemy, Result, State } from './game.ts'
 import { duelBout } from './duel.ts'
 import { BattleScene, SectScene } from './scenes.ts'
@@ -65,7 +65,7 @@ const ui = createUi({
       void story(chapter).then(() => startStage(stage))
       return null
     }
-    return kind === 'stage' ? startStage(stage) : kind === 'tower' ? startTower() : kind === 'duel' ? startDuel(+a) : startDoor(+a, +b)
+    return kind === 'stage' ? startStage(stage) : kind === 'siege' ? startSiege() : kind === 'tower' ? startTower() : kind === 'duel' ? startDuel(+a) : startDoor(+a, +b)
   },
 })
 
@@ -127,6 +127,12 @@ function startTower(): Result {
   show({ bout, team: [...state.team], field: 'bg-thap', onDone: f => ui.showFought(`climb:${f.result!.win ? 'win' : 'lose'}:${f.index}`, f) })
   return null
 }
+function startSiege(): Result {
+  const at = state.siege?.at, bout = siegeBout(state)
+  if (typeof bout === 'string') return bout
+  show({ bout, team: siegeTeam(state), field: 'bg-may', onDone: f => { sect.sync(state); ui.showFought(`held:${f.result!.win ? 'win' : 'lose'}:${at}`, f) } })
+  return null
+}
 function startDuel(index: number): Result {
   const bout = duelBout(state, index)
   if (typeof bout === 'string') return bout
@@ -156,7 +162,12 @@ ui.render()
 if (!state.seen.includes(0)) void story(0)
 else if (away.seconds > 120) ui.showOffline(away)
 
-setInterval(() => { tick(state, Date.now()); ui.render() }, 1000)
+setInterval(() => {
+  // Đang xem trận khác thì yêu ma đợi, kẻo đảo bị phá lúc không ai bấm được gì.
+  if (state.siege && game.scene.isActive('battle')) state.siege.left = Math.max(state.siege.left, 15)
+  if (tick(state, Date.now()).events.length) sect.sync(state)
+  ui.render()
+}, 1000)
 setInterval(save, 5000)
 addEventListener('pagehide', save)
 document.addEventListener('visibilitychange', () => { if (document.hidden) save() })

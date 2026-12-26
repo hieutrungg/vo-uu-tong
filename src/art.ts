@@ -1,5 +1,5 @@
 // Tranh của game nằm trong assets/art, cắt từ art-src bằng npm run art. Dùng chung cho Phaser và giao diện HTML.
-import type { ArtId, BuildingId, Element, Enemy, Gear, Look, Role } from './game.ts'
+import type { ArtId, BuildingId, Element, Enemy, Gear, Look, Role, Target } from './game.ts'
 
 export const INK = '#1e1b1a'
 export const ELEMENT_COLOR: Record<Element, string> = { kim: '#c9a24a', moc: '#5f9a5c', thuy: '#4f8fb5', hoa: '#c9543b', tho: '#a07a4c' }
@@ -92,6 +92,12 @@ export const PLOTS: Record<BuildingId, { isle: Isle; fx: number; fy: number }> =
 export const SITES = Object.fromEntries(Object.entries(PLOTS).map(([id, p]) => [id, on(p.isle, p.fx, p.fy)])) as Record<BuildingId, { x: number; y: number }>
 /** Sân giữa đảo chính, nơi đệ tử rảnh đi dạo: hai góc. */
 export const COURT = [on(HOME, 0.41, 0.41), on(HOME, 0.575, 0.495)]
+/** Nơi yêu ma kéo tới và phía chúng bay vào: 1 là từ bên phải. Người giữ đứng chắn giữa nơi đó và yêu ma. */
+const front = (art: string, side: 1 | -1) => { const isle = ISLES.find(i => i.art === art)!; return { isle, x: isle.x, y: isle.y, side } }
+export const FRONTS: Record<Target, { isle: Isle; x: number; y: number; side: 1 | -1 }> = {
+  mine: { isle: HOME, ...SITES.mine, side: -1 }, field: { isle: HOME, ...SITES.field, side: -1 }, alchemy: { isle: HOME, ...SITES.alchemy, side: 1 },
+  smith: front('ren', -1), market: front('cho', 1),
+}
 /** Cây đá đứng rời trên đảo chính, che và bị che theo y: tên, vị trí chân, tỉ lệ, lật ngang. */
 export const PROPS: [name: string, fx: number, fy: number, scale: number, flip?: boolean][] = [
   ['prop-lantern', 0.385, 0.425, 0.18], ['prop-lantern', 0.6, 0.425, 0.18], ['prop-lantern', 0.395, 0.52, 0.18], ['prop-lantern', 0.585, 0.52, 0.18],

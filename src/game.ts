@@ -25,6 +25,8 @@ export type Ware = 'ore' | 'herb' | 'pill'
 export type LandId = 'rung' | 'suoi' | 'lua' | 'hang' | 'kiem' | 'dam' | 'cong' | 'dem' | 'kiep' | 'thap'
 export type DoorId = 'ruong' | 'thu' | 'coquan' | 'suoi'
 export type BoonId = 'phucdia' | 'truyenthua' | 'chienhon'
+/** Nơi yêu ma kéo tới phá */
+export type Target = Job | 'smith' | 'market'
 export type DailyId = 'battle' | 'pill' | 'invite' | 'forge' | 'care' | 'judge' | 'trip' | 'deliver'
 
 export interface Look { female: boolean; hair: number; hairColor: number; accessory: number }
@@ -72,6 +74,8 @@ export interface Duel { code: string; win: number; loss: number }
 export interface Daily { day: string; done: Partial<Record<DailyId, number>>; got: (DailyId | 'chest')[] }
 /** Phiên chợ đang mở. heat là độ nóng của giá: 0 là giá gốc, dương là đắt. */
 export interface Market { heat: Record<Ware, number>; rare: ElixirId | null; next: number }
+/** Yêu ma đang kéo tới: left là số giây còn lại, pack là ải cho mượn đội hình yêu ma, ids là những người được cử ra giữ. */
+export interface Siege { at: Target; left: number; pack: number; ids: number[] }
 export interface LogEntry { t: number; text: string; who?: number }
 export interface State {
   v: 1; last: number
@@ -126,6 +130,11 @@ export interface State {
   sect: string
   /** Chiến thư đã nhận */
   duels: Duel[]
+  siege: Siege | null
+  /** Giây còn lại tới lần yêu ma kéo tới kế tiếp */
+  nextSiege: number
+  /** Nơi đang sửa vì bị yêu ma phá, và số giây còn lại */
+  broken: Partial<Record<Target, number>>
   daily: Daily
   nextId: number
   log: LogEntry[]
@@ -272,7 +281,7 @@ export const SIDES: Record<Side, { name: string; desc: string; art: ArtInfo }> =
 export const MAX_ART = 5
 const ART_PILLS = [10, 25, 60, 140]
 
-type EnemyKind = 'beast' | 'ghost' | 'golem'
+type EnemyKind = 'beast' | 'ghost' | 'golem' | 'bird' | 'snake' | 'crab'
 interface Stage { name: string; story: string; level: number; /** Tên thủ lĩnh, là con đầu tiên */ boss?: string; land?: LandId; enemies: [EnemyKind, Role, Element][] }
 export const STAGES: Stage[] = [
   { name: 'Chuồng gà sau núi', story: 'Có thứ gì đó ăn vụng gà của tông môn.', level: 0, enemies: [['beast', 'kiem', 'moc'], ['beast', 'the', 'moc'], ['beast', 'kiem', 'tho']] },
@@ -339,7 +348,7 @@ export function newGame(now: number, r: Rng = Math.random): State {
     buildings: { hall: 1, field: 1, mine: 1, alchemy: 1, recruit: 1, inn: 1 },
     disciples: [], team: [null, null, null, null, null], formation: null, candidates: [], artifacts: [], weapons: [], spirits: [], seen: [], manual: false,
     stage: 0, stars: [], tower: 0, trips: [], bonds: {}, couples: [], cases: [], heard: [], nextCase: 120,
-    mats: noElixirs(), elixirs: noElixirs(), antidote: false, orders: [], nextGuest: 30, market: null, fame: 0, side: null, ancestors: [], sect: 'Vô Ưu Tông', duels: [], daily: newDaily(now), nextId: 1, log: [], nextEvent: 20,
+    mats: noElixirs(), elixirs: noElixirs(), antidote: false, orders: [], nextGuest: 30, market: null, fame: 0, side: null, ancestors: [], sect: 'Vô Ưu Tông', duels: [], siege: null, nextSiege: 600, broken: {}, daily: newDaily(now), nextId: 1, log: [], nextEvent: 20,
   }
   s.disciples = (['the', 'kiem', 'y'] as Role[]).map(role => makeDisciple(s, r, 0, role))
   s.team = autoTeam(s)
@@ -511,6 +520,7 @@ export const forgeCost = (s: State) => { const k = 1.45 ** (s.buildings.hall - 1
 export const stored = (s: State) => s.artifacts.length + s.weapons.length
 /** Trả tiền một lần luyện; trả về lỗi nếu chưa luyện được. */
 function payForge(s: State): Result {
+  if (s.broken.smith) return SHUT
   const c = forgeCost(s)
   if (stored(s) >= VAULT_SIZE) return 'Bảo khố đã đầy, hãy nung chảy bớt'
   if (s.stone < c.stone) return 'Không đủ linh thạch'
@@ -614,13 +624,14 @@ export const capacity = (s: State) => 4 + 2 * s.buildings.hall
 export const slots = (level: number) => Math.min(5, 1 + Math.ceil(level / 2))
 export const workers = (s: State, job: Job) => s.disciples.filter(d => d.job === job)
 
-const effort = (s: State, job: Job) =>
-  boon(s, 'phucdia') * workers(s, job).reduce((n, d) => n + (d.work[job] / 10) * nature(d, 'work') * GRUDGE ** rivalsAt(s, d, job), 0) * (1 + 0.3 * (s.buildings[job] - 1))
+/** span: tính trung bình trên chừng này giây, vì đi vắng lâu thì nơi bị phá đã sửa xong từ giữa chừng. */
+const effort = (s: State, job: Job, span: number) =>
+  (1 - HURT * Math.min(1, (s.broken[job] ?? 0) / span)) * boon(s, 'phucdia') * workers(s, job).reduce((n, d) => n + (d.work[job] / 10) * nature(d, 'work') * GRUDGE ** rivalsAt(s, d, job), 0) * (1 + 0.3 * (s.buildings[job] - 1))
 
 /** Sản lượng mỗi giây; đan dược là công suất tối đa khi đủ linh thảo. */
-export const rates = (s: State) => ({
-  stone: 0.6 * effort(s, 'mine'), ore: 0.3 * effort(s, 'mine'),
-  herb: 0.5 * effort(s, 'field'), pill: 0.15 * effort(s, 'alchemy'),
+export const rates = (s: State, span = 1) => ({
+  stone: 0.6 * effort(s, 'mine', span), ore: 0.3 * effort(s, 'mine', span),
+  herb: 0.5 * effort(s, 'field', span), pill: 0.15 * effort(s, 'alchemy', span),
 })
 /** Tu vi mỗi giây khi rảnh; đang làm việc chỉ được 1/5. Đạo lữ cùng rảnh ở nhà thì tu chung. */
 export const learnRate = (s: State, d: Disciple) => (d.job ? 0.2 : 1) * RARITIES[d.rarity].mult * nature(d, 'learn') * boon(s, 'truyenthua') * (together(s, d) ? 1 + DUET : 1)
@@ -635,7 +646,7 @@ export function tick(s: State, now: number, r: Rng = Math.random): TickReport {
   s.last = now
   if (s.daily.day !== newDaily(now).day) s.daily = newDaily(now)
   const before = { stone: s.stone, ore: s.ore, herb: s.herb, pill: s.pill }
-  const q = rates(s)
+  const q = rates(s, Math.max(1, seconds))
   s.stone += q.stone * seconds
   s.ore += q.ore * seconds
   s.herb += q.herb * seconds
@@ -649,6 +660,23 @@ export function tick(s: State, now: number, r: Rng = Math.random): TickReport {
     if (trip.left <= 0) continue
     trip.left = Math.max(0, trip.left - seconds)
     if (!trip.left) events.push(addLog(s, `Đoàn đi ${SECRET_REALMS[trip.realm].name} đã tới ngã rẽ, đang đứng đợi Tông Sư chỉ đường.`, trip.finder))
+  }
+  for (const at of Object.keys(s.broken) as Target[]) if ((s.broken[at]! -= seconds) <= 0) {
+    delete s.broken[at]
+    events.push(addLog(s, `${targetName(at)} đã sửa xong, chỉ còn thiếu một viên gạch mà không ai nhận là mình lấy.`))
+  }
+  if (s.siege) {
+    // Đi vắng thì yêu ma cũng đứng đợi, không ai mất gì khi không có mặt.
+    s.siege.left -= Math.min(seconds, SIEGE_STEP)
+    if (s.siege.left <= 0) {
+      const bout = siegeBout(s, r)
+      if (typeof bout === 'string') endSiege(s, s.siege.at, false, r)
+      else resolve(bout, r)
+      events.push(s.log[0])
+    }
+  } else if (s.stage >= SIEGE_STAGE && (s.nextSiege -= seconds) <= 0) {
+    s.siege = newSiege(s, r)
+    events.push(addLog(s, `Mây đen đang kéo tới ${targetName(s.siege.at)}, trong mây có tiếng cãi nhau xem ai được phá trước.`))
   }
   if (s.stage >= CASE_STAGE) {
     s.nextCase -= seconds
@@ -905,11 +933,13 @@ export const rarePrice = (s: State) => Math.round(stageReward(s.stage).stone * 0
 const CLOSED = `Vượt ải ${MARKET_STAGE} để mở Phường Thị`
 export function buyBlock(s: State, k: Ware): Result {
   if (!s.market) return CLOSED
+  if (s.broken.market) return SHUT
   if (s.market.heat[k] + STEP > HOT) return 'Sạp hết hàng, đợi phiên sau'
   return s.stone < buyPrice(s, s.market, k) ? LACK.stone : null
 }
 export function sellBlock(s: State, k: Ware): Result {
   if (!s.market) return CLOSED
+  if (s.broken.market) return SHUT
   if (s.market.heat[k] - STEP < -HOT) return 'Chợ đầy hàng, đợi phiên sau'
   return s[k] < lotOf(s, k) ? LACK[k] : null
 }
@@ -932,6 +962,7 @@ export function sell(s: State, k: Ware): Result {
 /** Mỗi phiên chỉ có một món nguyên liệu hiếm. */
 export function buyRare(s: State): Result {
   if (!s.market) return CLOSED
+  if (s.broken.market) return SHUT
   if (!s.market.rare) return 'Món này đã bán, đợi phiên sau'
   if (s.stone < rarePrice(s)) return LACK.stone
   s.stone -= rarePrice(s)
@@ -1213,12 +1244,12 @@ export const TRICKS: Record<Trick, { name: string; desc: string }> = {
   charge: { name: 'Vận chiêu', desc: 'Dồn lực một lượt rồi đánh rất mạnh cả đội. Làm choáng lúc dồn lực thì hụt.' },
 }
 const TRICK_LEVEL = 2.9
-const KIND_TRICK: Record<EnemyKind, Trick> = { beast: 'leap', ghost: 'poison', golem: 'shell' }
+const KIND_TRICK: Record<EnemyKind, Trick> = { beast: 'leap', ghost: 'poison', golem: 'shell', bird: 'leap', snake: 'poison', crab: 'shell' }
 export type Enemy = Fighter & { kind: EnemyKind; boss: boolean; /** Yêu ma phần hai, chỉ khác tranh */ elite: boolean }
 /** hard: xem hardness */
 export const stageEnemies = (index: number, hard = 1) => spawn(STAGES[index], STAGES[index].level, hard, index >= CORE)
 function spawn(st: Stage, level: number, hard: number, elite = false): Enemy[] {
-  const names: Record<EnemyKind, string> = { beast: 'Yêu Hồ', ghost: 'Oán Linh', golem: 'Thạch Yêu' }
+  const names: Record<EnemyKind, string> = { beast: 'Yêu Hồ', ghost: 'Oán Linh', golem: 'Thạch Yêu', bird: 'Ưng Yêu', snake: 'Xà Yêu', crab: 'Cua Tinh' }
   return st.enemies.map(([kind, role, element], i) => {
     const boss = !!st.boss && i === 0
     const b = ROLES[role], m = 0.9 * 1.4 ** level * hard
@@ -1437,16 +1468,16 @@ export const starCount = (s: State) => s.stars.reduce((n, m) => n + (m & 1) + ((
 export const STAR_GIFTS: [need: number, rarity: number][] = [[10, 2], [20, 3], [30, 4], [40, 4]]
 export const starReward = (index: number) => { const w = stageReward(index); return { stone: Math.round(w.stone / 2), ore: Math.round(w.ore / 2) } }
 
-export interface Fought { error: Result; result?: BattleResult; index: number; /** Lần đầu vượt ải này */ first?: boolean; /** Các sao mới, cùng kiểu với State.stars */ gained?: number; /** Phẩm chất pháp bảo tặng khi chạm mốc sao */ gift?: number }
+export interface Fought { error: Result; result?: BattleResult; index: number; /** Lần đầu vượt ải này */ first?: boolean; /** Các sao mới, cùng kiểu với State.stars */ gained?: number; /** Phẩm chất pháp bảo tặng khi chạm mốc sao */ gift?: number; /** Những người giữ đảo và nguyên liệu hiếm thu được */ crew?: (number | null)[]; mats?: ElixirId[] }
 /** Trận đã bày xong nhưng chưa đánh; settle ghi kết quả và trao thưởng, gọi đúng một lần khi đánh xong. */
 export interface Bout<T> { ours: (Fighter | null)[]; theirs: (Fighter | null)[]; land?: LandId; settle(x: BattleResult): T }
 /** Đánh luôn cho xong, không ai chọn chiêu. */
 export const resolve = <T>(b: Bout<T>, r: Rng) => b.settle(battle(b.ours, b.theirs, r, b.land))
-function engage(s: State, enemies: Enemy[], w: { stone: number; ore: number; exp: number } | null, land: LandId | undefined, settle: (x: BattleResult) => Fought): Bout<Fought> | string {
-  const team = seated(s)
+function engage(s: State, enemies: Enemy[], w: { stone: number; ore: number; exp: number } | null, land: LandId | undefined, settle: (x: BattleResult) => Fought, ids = s.team): Bout<Fought> | string {
+  const side = { ...s, team: ids }, team = seated(side)
   if (!team.some(Boolean)) return 'Đội hình đang trống'
   const ward = s.antidote && s.elixirs.doc >= 1 && enemies.some(e => e.trick === 'poison') ? WARD : 0
-  return { ours: squad(s).map(f => f && { ...f, ward }), theirs: enemies, land, settle(result) {
+  return { ours: squad(side).map(f => f && { ...f, ward }), theirs: enemies, land, settle(result) {
     if (ward) s.elixirs.doc--
     tally(s, 'battle')
     if (result.win && w) {
@@ -1520,6 +1551,57 @@ export function towerBout(s: State, r: Rng = Math.random): Bout<Fought> | string
 export function fightTower(s: State, r: Rng = Math.random): Fought {
   const b = towerBout(s, r)
   return typeof b === 'string' ? { error: b, index: s.tower } : resolve(b, r)
+}
+
+// ---------- Yêu Ma Công Sơn ----------
+export const SIEGE_STAGE = 3, GUARDS = 5
+/** Báo trước mấy giây, nghỉ ít nhất bao lâu giữa hai lần, và sửa bao lâu nếu bị phá. */
+export const WARN = 300, REPAIR = 600
+const LULL = 1500, SIEGE_STEP = 10
+/** Nơi làm việc bị phá thì mất chừng này sản lượng; lò rèn và chợ thì đóng cửa. */
+export const HURT = 0.5
+const SHUT = 'Yêu ma vừa phá, đang sửa'
+export const targetName = (at: Target) => (at === 'smith' ? 'Luyện Khí Phong' : at === 'market' ? 'Phường Thị' : BUILDINGS[at].name)
+const newSiege = (s: State, r: Rng): Siege => ({ at: pick(r, ['mine', 'field', 'alchemy', 'smith', ...(s.market ? ['market' as const] : [])]), left: WARN, pack: Math.floor(r() * s.stage), ids: [] })
+/** Loài đi công sơn thay cho loài trong ải: cùng chiêu, cùng đủ hệ nên chỉ khác tranh và tên. */
+const RAIDERS: Partial<Record<EnemyKind, EnemyKind>> = { beast: 'bird', ghost: 'snake', golem: 'crab' }
+/** Yếu hơn ải vừa vượt một chút; ai đã leo tháp cao thì gặp yêu ma mạnh theo tháp. */
+export const siegeFoes = (s: State, x: Siege) => spawn({ ...STAGES[x.pack], boss: undefined, enemies: STAGES[x.pack].enemies.map(([kind, role, e]) => [RAIDERS[kind] ?? kind, role, e]) }, Math.max(STAGES[s.stage - 1].level, towerLevel(s.tower) - 1) - 0.5, hardness(s))
+export const siegeReward = (s: State) => { const w = stageReward(s.stage - 1); return { stone: Math.round(w.stone / 2), ore: Math.round(w.ore / 2), exp: Math.round(w.exp / 2) } }
+/** Người đang giữ đảo, đã xếp chỗ đứng; ai bỏ đi giữa chừng thì không tính. */
+export const siegeTeam = (s: State) => lineUp((s.siege?.ids ?? []).flatMap(id => (isAway(s, id) ? [] : find(s, id) ?? [])))
+export const isGuard = (s: State, id: number) => !!s.siege?.ids.includes(id) && !isAway(s, id)
+/** Cử một người ra giữ, hoặc cho người đang giữ về. */
+export function post(s: State, id: number): Result {
+  const x = s.siege
+  if (!x) return 'Yêu ma đã đi rồi'
+  if (!find(s, id)) return 'Không tìm thấy đệ tử'
+  if (isAway(s, id)) return AWAY
+  if (x.ids.includes(id)) x.ids = x.ids.filter(i => i !== id)
+  else if (siegeTeam(s).filter(i => i !== null).length >= GUARDS) return `Đã đủ ${GUARDS} người giữ`
+  else x.ids = [...x.ids.filter(i => isGuard(s, i)), id]
+  return null
+}
+export function postBest(s: State): Result {
+  if (!s.siege) return 'Yêu ma đã đi rồi'
+  s.siege.ids = autoTeam(s, siegeFoes(s, s.siege)).flatMap(id => id ?? [])
+  return null
+}
+export function siegeBout(s: State, r: Rng = Math.random): Bout<Fought> | string {
+  const x = s.siege, crew = siegeTeam(s)
+  if (!x) return 'Yêu ma đã đi rồi'
+  if (!x.ids.some(id => isGuard(s, id))) return 'Chưa cử ai ra giữ'
+  return engage(s, siegeFoes(s, x), siegeReward(s), undefined, result => ({ error: null, result, index: s.stage, crew, mats: endSiege(s, x.at, result.win, r) }), crew)
+}
+/** Thắng thì được thêm một nguyên liệu hiếm, thua thì nơi đó phải sửa. */
+function endSiege(s: State, at: Target, win: boolean, r: Rng): ElixirId[] {
+  const mats = win && s.stage >= INN_STAGE ? rollMats(s, r, 1) : []
+  for (const m of mats) s.mats[m]++
+  if (!win) s.broken[at] = REPAIR
+  s.siege = null
+  s.nextSiege = LULL + r() * 900
+  addLog(s, win ? `Giữ được ${targetName(at)}. Yêu ma rút lui, bỏ lại cả đám mây đen chưa trả tiền thuê.` : `${targetName(at)} bị yêu ma phá tan hoang. Chúng còn chê đồ đạc cũ.`)
+  return mats
 }
 
 // ---------- Bí cảnh ----------
@@ -1603,9 +1685,11 @@ const partyOf = (s: State, t: Trip) => t.ids.map(id => find(s, id)!)
 export const lockChance = (party: Disciple[]) => 0.3 + 0.2 * new Set(party.map(d => d.role)).size
 export const springExp = (realm: number, d: Disciple) => (d.level >= MAX_LEVEL ? 0 : Math.round(expNeed(d.level) * 0.05 * (1 + SECRET_REALMS[realm].tier)))
 /** Ba người đi bí cảnh ra trận: người đỡ đòn đứng trước, vẫn hưởng trận pháp và quan hệ như ở nhà. */
-export function tripTeam(s: State, t: Trip): (number | null)[] {
-  const order: Role[] = ['the', 'kiem', 'phap', 'y'], ids = partyOf(s, t).sort((a, b) => order.indexOf(a.role) - order.indexOf(b.role)).map(d => d.id)
-  return [ids[0], ids.length > 2 ? ids[1] : null, ids.length > 2 ? ids[2] : ids[1] ?? null, null, null]
+export const tripTeam = (s: State, t: Trip) => lineUp(partyOf(s, t))
+function lineUp(party: Disciple[]): (number | null)[] {
+  const order: Role[] = ['the', 'kiem', 'phap', 'y'], ids = [...party].sort((a, b) => order.indexOf(a.role) - order.indexOf(b.role)).map(d => d.id)
+  if (ids.length < 3) ids.splice(1, 0, null!)
+  return [0, 1, 2, 3, 4].map(i => ids[i] ?? null)
 }
 /** Yêu thú giữ của yếu hơn ải vừa vượt, và mạnh dần theo từng ngã rẽ. */
 export const doorFoes = (s: State, t: Trip) => {
@@ -1685,7 +1769,7 @@ export function welcome(s: State, realm: number, seize: boolean): Result {
 // ---------- Việc hôm nay ----------
 /** gift là loại tài nguyên được thưởng; stage là số ải phải vượt mới làm được. */
 export const DAILIES: { id: DailyId; name: string; desc: string; need: number; gift: 'stone' | 'ore' | 'herb' | 'pill'; stage: number; panel: Panel }[] = [
-  { id: 'battle', name: 'Giãn gân giãn cốt', desc: 'Đánh 3 trận ở ải hoặc Tháp Trấn Yêu. Thua cũng tính, miễn là có vận động.', need: 3, gift: 'ore', stage: 0, panel: 'battle' },
+  { id: 'battle', name: 'Giãn gân giãn cốt', desc: 'Đánh 3 trận ở ải, Tháp Trấn Yêu hoặc khi giữ đảo. Thua cũng tính, miễn là có vận động.', need: 3, gift: 'ore', stage: 0, panel: 'battle' },
   { id: 'pill', name: 'Phát kẹo buổi sáng', desc: 'Cho đệ tử uống 5 viên đan dược.', need: 5, gift: 'herb', stage: 0, panel: 'disciples' },
   { id: 'invite', name: 'Mở cổng đón người', desc: 'Mời một nhóm tiên duyên. Không nhận ai thì cũng đã mời trà.', need: 1, gift: 'stone', stage: 0, panel: 'recruit' },
   { id: 'forge', name: 'Đỏ lửa lò rèn', desc: 'Luyện một pháp bảo hoặc vũ khí.', need: 1, gift: 'stone', stage: 0, panel: 'smith' },
@@ -1751,10 +1835,11 @@ export function ascend(s: State, d: Disciple, id: BoonId, r: Rng = Math.random):
 }
 
 // ---------- Gợi ý việc kế tiếp ----------
-export type Panel = 'build' | 'disciples' | 'recruit' | 'vault' | 'smith' | 'battle' | 'tower' | 'realm' | 'duel' | 'case' | 'inn' | 'path' | 'spirit' | 'log' | 'daily'
+export type Panel = 'build' | 'disciples' | 'recruit' | 'vault' | 'smith' | 'battle' | 'tower' | 'realm' | 'duel' | 'case' | 'inn' | 'path' | 'spirit' | 'log' | 'daily' | 'siege'
 export function nextGoal(s: State): { text: string; panel: Panel | `arts:${number}` | `equip:${number}` | `weapon:${number}` | `bestow:${number}` } {
   const ready = s.disciples.find(d => canBreak(d) && s.stone >= breakCost(d.level))
   const c = buildCost('hall', s.buildings.hall)
+  if (s.siege) return { text: `${s.siege.ids.some(id => isGuard(s, id)) ? 'Đang giữ' : 'Yêu ma kéo tới'} ${targetName(s.siege.at)}, còn ${Math.ceil(s.siege.left / 60)} phút`, panel: 'siege' }
   if (s.trips.some(t => t.left <= 0)) return { text: 'Đoàn đi bí cảnh đang đợi Tông Sư', panel: 'realm' }
   if (s.cases.length) return { text: `Phán xử: ${caseInfo(s.cases[0]).title}`, panel: 'case' }
   if (!s.disciples.some(d => d.job)) return { text: 'Cử đệ tử vào Mỏ Linh Thạch để có thu nhập', panel: 'build' }
@@ -1764,7 +1849,7 @@ export function nextGoal(s: State): { text: string; panel: Panel | `arts:${numbe
   if (ready) return { text: `${ready.name} đã sẵn sàng đột phá`, panel: 'disciples' }
   const crew = s.team.flatMap(id => find(s, id) ?? []), f = forgeCost(s)
   const idle = crew.find(d => d.running.length < Math.min(artSlots(d), knownArts(s).length)), bare = crew.find(d => !d.artifact), unarmed = crew.find(d => !d.weapon), alone = crew.find(d => !d.spirit), k = summonCost(s)
-  const canForge = stored(s) < VAULT_SIZE && s.stone >= f.stone && s.ore >= f.ore
+  const canForge = !s.broken.smith && stored(s) < VAULT_SIZE && s.stone >= f.stone && s.ore >= f.ore
   if (idle) return { text: `Truyền công pháp cho ${idle.name}`, panel: `arts:${idle.id}` }
   if (bare && s.artifacts.length) return { text: `Trao pháp bảo cho ${bare.name}`, panel: `equip:${bare.id}` }
   if (bare && canForge) return { text: `Luyện pháp bảo cho ${bare.name}`, panel: 'smith' }
@@ -1831,6 +1916,9 @@ export function parseSave(json: string): State | null {
     s.sect ??= 'Vô Ưu Tông'
     s.duels ??= []
     s.daily ??= newDaily(s.last)
+    s.siege ??= null
+    s.nextSiege ??= 600
+    s.broken ??= {}
     s.manual ??= false
     for (const t of s.trips) {
       t.mats ??= []

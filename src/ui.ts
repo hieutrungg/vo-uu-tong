@@ -9,9 +9,9 @@ import { CASH, helpFor, stuck } from './guide.ts'
 import type { Cash } from './guide.ts'
 import { MAX_DUELS, addDuel, cleanName, decode, duelLand, encode } from './duel.ts'
 import type { Choice, Effect } from './cases.ts'
-import type { Aid, ArtId, BoonId, BuildingId, DailyId, Disciple, Element, ElixirId, Gear, Job, Spirit, State, TickReport, Ware, WeaponKind } from './game.ts'
+import type { Aid, ArtId, BoonId, BuildingId, DailyId, Disciple, Element, ElixirId, Gear, Job, Spirit, State, Target, TickReport, Ware, WeaponKind } from './game.ts'
 
-interface Host { state(): State; changed(): void; reset(): void; story(chapter: number): void; /** where: stage:<ải>, tower, duel:<thứ tự>, door:<bí cảnh>:<cửa> */ fight(where: string): g.Result; ascend(d: Disciple, boon: BoonId): void; /** Đổi giữa ngắm cả quần đảo và đảo chính */ overview(): void }
+interface Host { state(): State; changed(): void; reset(): void; story(chapter: number): void; /** where: stage:<ải>, tower, siege, duel:<thứ tự>, door:<bí cảnh>:<cửa> */ fight(where: string): g.Result; ascend(d: Disciple, boon: BoonId): void; /** Đổi giữa ngắm cả quần đảo và đảo chính */ overview(): void }
 const $ = <T extends HTMLElement>(q: string) => document.querySelector<T>(q)!
 
 const num = (n: number) => n >= 1e6 ? `${(n / 1e6).toFixed(1).replace('.', ',')}Tr` : n >= 1e4 ? `${(n / 1e3).toFixed(1).replace('.', ',')}K` : Math.floor(n).toLocaleString('vi-VN')
@@ -34,8 +34,8 @@ const siteBanner = (id: BuildingId, level: number) => {
 /** Pháp bảo bày trên bệ hợp phẩm chất. */
 const treasure = (a: Gear) => `<img class="treasure" src="${artUrl(gearArt(a))}" alt="" style="background-image:url(${artUrl(`base-${a.rarity}`)})">`
 /** Cả đội ở nơi vừa đánh: tiền tuyến đứng gần, hậu phương đứng xa. */
-const afterBattle = (s: State, field: string, win: boolean) => {
-  const team = g.seated(s)
+const afterBattle = (s: State, field: string, win: boolean, ids = s.team) => {
+  const team = g.seated({ ...s, team: ids })
   return `<div class="scene ${win ? '' : 'lost'}" style="background-image:url(${artUrl(field)})">${[2, 0, 3, 1, 4].map(i => { const d = team[i]; return d ? standing(d, win ? 'happy' : 'sad', i < 2 ? 'front' : '') : '' }).join('')}${corners(field)}<b class="ribbon" style="background-image:url(${artUrl(win ? 'deco-thang' : 'deco-thua')})">${win ? 'Thắng' : 'Thua'}</b></div>`
 }
 const elementTag = (e: Element) => `<span class="tag" style="--c:${ELEMENT_COLOR[e]}">${g.ELEMENTS[e].name}</span>`
@@ -125,7 +125,9 @@ export function createUi(host: Host) {
     const q = g.rates(s)
     return job === 'mine' ? `${rate(q.stone)} linh thạch và ${rate(q.ore)} khoáng thạch mỗi giây` : job === 'field' ? `${rate(q.herb)} linh thảo mỗi giây` : `tối đa ${q.pill.toFixed(2).replace('.', ',')} đan dược mỗi giây`
   }
-  const jobLabel = (s: State, d: Disciple) => (g.isAway(s, d.id) ? 'Đang đi bí cảnh' : d.job ? g.JOB_NAMES[d.job] : 'Đang tu luyện')
+  /** Dòng báo nơi này đang sửa sau khi bị yêu ma phá. */
+  const wreck = (s: State, at: Target) => s.broken[at] ? `<p class="land"><span><b class="hot">Yêu ma vừa phá nơi này.</b> ${at === 'smith' || at === 'market' ? 'Đóng cửa' : `Sản lượng giảm ${percent(g.HURT)}`} tới khi sửa xong, còn ${clock(s.broken[at])}.</span></p>` : ''
+  const jobLabel = (s: State, d: Disciple) => (g.isAway(s, d.id) ? 'Đang đi bí cảnh' : g.isGuard(s, d.id) ? 'Đang giữ đảo' : d.job ? g.JOB_NAMES[d.job] : 'Đang tu luyện')
 
   const tabs = (on: string) => `<div class="tabs">${([['battle', 'Vượt ải'], ['tower', 'Tháp'], ['realm', 'Bí cảnh'], ['duel', 'Khiêu chiến']]).map(([r, label]) => button(`open|${r}`, label, r === on ? 'on' : '', `aria-pressed="${r === on}"`)).join('')}</div>`
   const tricksOf = (foes: g.Enemy[]) => [...new Set(foes.flatMap(e => e.trick ?? []))]
@@ -240,7 +242,7 @@ export function createUi(host: Host) {
 
     building(s, arg) {
       const id = arg as BuildingId, b = g.BUILDINGS[id]
-      let body = `${siteBanner(id, s.buildings[id])}${upgradeBox(s, id)}<p>${b.desc}</p>`
+      let body = `${siteBanner(id, s.buildings[id])}${g.isJob(id) ? wreck(s, id) : ''}${upgradeBox(s, id)}<p>${b.desc}</p>`
       if (g.isJob(id)) {
         const ws = g.workers(s, id), full = ws.length >= g.slots(s.buildings[id])
         const rest = s.disciples.filter(d => d.job !== id).sort((a, c) => c.work[id] - a.work[id])
@@ -394,7 +396,7 @@ export function createUi(host: Host) {
     smith(s) {
       const odds = g.rarityOdds(s.buildings.hall), list = gearList(s)
       const forged = list.find(x => x.item.id === lastForged)?.item
-      return ['Luyện Khí Phong', `${banner('bg-ren', forged && treasure(forged))}
+      return ['Luyện Khí Phong', `${banner('bg-ren', forged && treasure(forged))}${wreck(s, 'smith')}
         ${forged ? `<div class="row between fresh">${relicFace(forged)}<span class="grow">${relicName(forged)}<small>${modText(g.gearMods(forged))}</small></span>${button('open|disciples', 'Trao đệ tử')}</div>` : ''}
         <div class="row">${button('forge', `Luyện khí ${cost(g.forgeCost(s))}`, 'main')}<span class="muted">Kho ${g.stored(s)}/${g.VAULT_SIZE}</span></div>
         <div class="row wrap"><span class="muted">Rèn vũ khí, cùng giá:</span>${(Object.keys(g.WEAPONS) as WeaponKind[]).map(k => button(`forge|${k}`, g.WEAPONS[k].name, '', `aria-label="Rèn ${g.WEAPONS[k].name} cho ${g.ROLES[g.WEAPONS[k].role].name}"`)).join('')}</div>
@@ -437,6 +439,31 @@ export function createUi(host: Host) {
         ${foesBox(foes)}
         <p>${foesPower(foes)} · Thưởng ${cost(w)} ${icon('pill')}${num(w.pill)} và ${num(w.exp)} tu vi mỗi người${w.rarity === null ? '' : `, một pháp bảo <b class="t${w.rarity}">${g.RARITIES[w.rarity].name}</b>`}</p>
         ${lineup(s, 'fight|tower', foes)}`]
+    },
+
+    siege(s) {
+      const x = s.siege
+      if (!x) return ['Yêu Ma Công Sơn', `${banner('bg-may', corners('bg-may'))}<p>Trời quang mây tạnh, không thấy yêu ma nào. Trận vừa rồi ra sao thì xem trong nhật ký.</p><div class="foot">${button('open|log', 'Xem nhật ký')}${button('close', 'Về tông môn', 'main')}</div>`]
+      const foes = g.siegeFoes(s, x), w = g.siegeReward(s), crew = g.seated({ ...s, team: g.siegeTeam(s) }).filter(d => d !== null), full = crew.length >= g.GUARDS
+      const mine = g.squad({ ...s, team: g.siegeTeam(s) }).reduce((n, f) => n + (f ? g.power(f) : 0), 0), name = g.targetName(x.at)
+      const free = s.disciples.filter(d => !g.isAway(s, d.id)).sort((a, b) => power(b) - power(a))
+      const line = (d: Disciple) => {
+        const on = crew.includes(d), good = foes.filter(e => g.advantage(d.element, e.element) > 0).length, bad = foes.filter(e => g.advantage(e.element, d.element) > 0).length
+        return `<li class="row ${on ? 'active' : ''}">${portrait(d)}<span class="grow"><b>${d.name}</b> ${elementTag(d.element)}<small>${g.ROLES[d.role].name} · Lực chiến ${num(power(d))} · ${jobLabel(s, d)}</small>${good ? `<small class="good">Khắc ${good} địch</small>` : ''}${bad ? `<small class="hot">Bị ${bad} khắc</small>` : ''}</span>${button(`post|${d.id}`, on ? 'Cho về' : 'Cử đi', on ? 'on' : '', `aria-pressed="${on}" ${!on && full ? 'disabled' : ''}`)}</li>`
+      }
+      return ['Yêu Ma Công Sơn', `${banner('bg-may', `${crew.map(d => standing(d, 'angry')).join('')}${corners('bg-may')}`)}
+        <div class="row between"><span class="grow">Mây đen đang kéo tới <b>${name}</b></span><b class="hot">Còn ${clock(x.left)}</b></div>
+        <p>Cử người bay ra chặn. Hết giờ thì họ tự đánh, hoặc bạn bấm nghênh chiến để đánh ngay và xem trận.</p>
+        ${foesBox(foes)}
+        <p>${foesPower(foes)} · Thắng thưởng ${cost(w)} và ${num(w.exp)} tu vi mỗi người${s.stage >= g.INN_STAGE ? ', một nguyên liệu hiếm' : ''}</p>
+        <p class="muted">Thua hoặc không có ai giữ thì ${name} ${x.at === 'smith' || x.at === 'market' ? 'phải đóng cửa' : `giảm ${percent(g.HURT)} sản lượng`} ${g.REPAIR / 60} phút để sửa. Người đi giữ vẫn được tính công việc đang làm.</p>
+        <h3>Người giữ ${crew.length}/${g.GUARDS}${crew.length ? ` · Lực chiến ${num(mine)}` : ''}</h3><ul class="rows">${free.map(line).join('')}</ul>
+        <div class="foot">${button('postBest', 'Tự chọn người', crew.length ? '' : 'main')}${button('fight|siege', 'Nghênh chiến', crew.length ? 'main' : '', crew.length ? '' : 'disabled')}</div>`]
+    },
+    held(s, arg, at) {
+      const win = arg === 'win', w = g.siegeReward(s), name = g.targetName(at as Target), mats = fought?.mats ?? []
+      return [win ? 'Giữ được rồi!' : 'Bị phá mất rồi', `${afterBattle(s, 'bg-may', win, fought?.crew)}${win ? `<p>${name} không sứt một viên ngói. Yêu ma rút lui, vừa bay vừa đổ lỗi cho nhau.</p><p class="prize">${cost(w)} <span>+${num(w.exp)} tu vi mỗi người</span> ${matList(mats)}</p>`
+        : `<p>${name} bị phá, sửa mất ${g.REPAIR / 60} phút. Yêu ma đi rồi mới thấy chúng bỏ quên một chiếc dép.</p><p class="muted">Lần sau chọn người khắc hệ với địch, và nhớ có người hồi máu.</p>`}<div class="foot">${button('close', 'Về tông môn', 'main')}</div>`]
     },
 
     realm: s => ['Xuất chiến', `${tabs('realm')}<p>Phái tối đa ${g.PARTY} người đi tìm đồ. Người đi vắng không làm việc và không ra trận được.</p><div class="list">${g.SECRET_REALMS.map((p, i) => {
@@ -528,7 +555,7 @@ export function createUi(host: Host) {
       if (!m) return [title, `${banner('bg-cho')}<p>Sạp đã dựng nhưng chưa ai dám dọn hàng ra, vì dưới chân núi còn yêu ma. ${s.stage < g.MARKET_STAGE ? `Vượt ải ${g.MARKET_STAGE} thì chợ họp.` : 'Chợ sắp họp.'}</p><div class="foot">${button('close', 'Về tông môn', 'main')}</div>`]
       const trend = (heat: number) => { const p = Math.round((Math.exp(heat) - 1) * 100); return Math.abs(p) < 3 ? '<span class="muted">Giá thường</span>' : p > 0 ? `<span class="hot">Đắt hơn thường ${p}%</span>` : `<span class="good">Rẻ hơn thường ${-p}%</span>` }
       const rare = m.rare && g.ELIXIRS[m.rare]
-      return [title, `${banner('bg-cho', `<img class="who" src="${artUrl('guest-thuong')}" alt="">`)}
+      return [title, `${banner('bg-cho', `<img class="who" src="${artUrl('guest-thuong')}" alt="">`)}${wreck(s, 'market')}
         <div class="row between"><span>Đổi giá sau <b>${clock(m.next)}</b></span></div>
         <div class="list">${(Object.keys(g.WARES) as Ware[]).map(k => {
           const n = num(g.lotOf(s, k)), noBuy = stuck(g.buyBlock(s, k)), noSell = stuck(g.sellBlock(s, k))
@@ -664,7 +691,7 @@ export function createUi(host: Host) {
     // Phaser gọi mở bảng ngay trong pointerup, lúc cờ đang bấm chưa kịp hạ.
     pointerDown = false
     panel.innerHTML = ''
-    panel.className = /^(result|climb|dueled|return|offline|verdict|dokiep)/.test(r) ? 'center' : ''
+    panel.className = /^(result|climb|dueled|held|return|offline|verdict|dokiep)/.test(r) ? 'center' : ''
     // Bảng giữa màn hình nằm đúng chỗ thông báo cũ
     if (panel.className) hush()
     render()
@@ -756,6 +783,8 @@ export function createUi(host: Host) {
       case 'seat': s.team[slot] = +a; slot = (slot + 1) % 5; host.changed(); break
       case 'fight': { const e = host.fight(a); if (e) { play('no'); say(e) } return }
       case 'party': party = []; open(`party:${a}`); return
+      case 'post': attempt(g.post(s, +a)); break
+      case 'postBest': attempt(g.postBest(s)); break
       case 'choose': party = party.includes(+a) ? party.filter(id => id !== +a) : [...party, +a]; break
       case 'depart': { const e = g.depart(s, +a, party); attempt(e, 'Đoàn đã lên đường', 'invite'); if (!e) { open('realm'); return } break }
       case 'welcome': { const e = g.welcome(s, +a, !!b); attempt(e, b ? 'Đã tịch thu, à nhầm, giữ hộ' : 'Người nhặt được mừng rơi nước mắt', b ? 'forge' : 'rise'); if (!e) { open('realm'); return } break }

@@ -37,7 +37,7 @@ function earn(s: State, k: Cash, act: string): Step[] {
   else if (act !== `upgrade|${job}` && !g.upgradeBlock(s, job)) out.push({ text: `Nâng ${b.name} lên cấp ${s.buildings[job] + 1} để làm nhanh hơn.`, go: `building:${job}`, label: 'Nâng cấp' })
   if ((k === 'stone' || k === 'ore') && s.stage < g.STAGES.length) out.push({ text: `Vượt ải ${s.stage + 1}: ${g.STAGES[s.stage].name}, thưởng ${vn(g.stageReward(s.stage)[k])} ${name}.`, go: 'battle', label: 'Đi đánh' })
   else if (k !== 'herb' && s.stage >= g.TOWER_STAGE) out.push({ text: `Leo Tháp Trấn Yêu tầng ${s.tower + 1}, thưởng ${vn(g.towerReward(s.tower)[k])} ${name}.`, go: 'tower', label: 'Leo tháp' })
-  const m = s.market
+  const m = s.broken.market ? null : s.market
   if (m && k === 'stone') {
     const ware = keys(g.WARES).find(w => !g.sellBlock(s, w))
     if (ware) out.push({ text: `Bán ${g.WARES[ware].name.toLowerCase()} ở Phường Thị, một lô được ${vn(g.sellPrice(s, m, ware))} linh thạch.`, go: 'market', label: 'Ra chợ' })
@@ -57,7 +57,7 @@ const elixirNeed = (s: State, id: ElixirId): Need => ({ pic: `pill-${id}`, name:
   : [{ text: `Luyện ${g.ELIXIRS[id].name} từ đan dược và 1 ${g.ELIXIRS[id].mat}.`, go: 'building:alchemy', label: 'Mở lò luyện' }] })
 function matNeed(s: State, id: ElixirId): Need {
   const order = s.orders.find(o => o.mats.includes(id)), how: Step[] = []
-  if (s.market?.rare === id) how.push({ text: `Phường Thị phiên này đang bán, giá ${vn(g.rarePrice(s))} linh thạch.`, go: 'market', label: 'Ra chợ' })
+  if (s.market?.rare === id && !s.broken.market) how.push({ text: `Phường Thị phiên này đang bán, giá ${vn(g.rarePrice(s))} linh thạch.`, go: 'market', label: 'Ra chợ' })
   how.push({ text: order ? `Giao hàng cho ${g.guestInfo(order).name}, khách trả món này.` : 'Giao hàng cho khách Tiên Sạn, khách hay trả bằng nguyên liệu hiếm.', go: 'inn', label: 'Tới quán' })
   how.push({ text: 'Cử đoàn đi bí cảnh, dọc đường có thể nhặt được.', go: 'realm', label: 'Cử đoàn' })
   return { pic: `mat-${id}`, name: g.ELIXIRS[id].mat, have: s.mats[id], need: 1, wait: null, how }
