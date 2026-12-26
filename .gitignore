@@ -1,2 +1,4 @@
 node_modules
 dist
+# Ảnh gốc hơn 600 MB, cất ở Google Drive; ảnh đã cắt dùng trong game nằm ở src/assets
+art-src

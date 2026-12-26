@@ -1,12 +1,12 @@
 import type { Drawn, Mood, Place } from './art.ts'
 
 /** a, b là hai đệ tử của người chơi; {a} và {b} trong lời thoại được thay bằng tên họ. */
-export type Who = 'ts' | 'bep' | 'a' | 'b' | 'cao' | 'ma' | 'maKim' | 'da' | 'daLua' | 'vuong' | 'sua' | 'maton'
+export type Who = 'ts' | 'bep' | 'a' | 'b' | 'cao' | 'ma' | 'maKim' | 'da' | 'daLua' | 'vuong' | 'sua' | 'maton' | 'maKim2' | 'ma2' | 'da2' | 'sua2' | 'than' | 'guest-chinh' | 'guest-ma'
 export interface Line { who: Who; mood?: Mood; text?: string }
 export interface Frame { place: Place; cast: Line[]; close?: boolean; note?: string }
 export interface Chapter { title: string; frames: Frame[] }
 
-export const EXTRAS: Record<Exclude<Who, 'a' | 'b'>, Drawn> = {
+export const EXTRAS: Record<Exclude<Who, 'a' | 'b' | 'guest-chinh' | 'guest-ma'>, Drawn> = {
   ts: { look: { female: false, hair: 0, hairColor: 4, accessory: 1 }, role: 'phap', element: 'kim', mood: 'calm' },
   bep: { look: { female: false, hair: 1, hairColor: 1, accessory: 2 }, role: 'y', element: 'tho', mood: 'calm', ladle: true },
   cao: { kind: 'beast', element: 'moc', boss: false },
@@ -17,6 +17,12 @@ export const EXTRAS: Record<Exclude<Who, 'a' | 'b'>, Drawn> = {
   vuong: { kind: 'golem', element: 'tho', boss: true },
   sua: { kind: 'beast', element: 'thuy', boss: false },
   maton: { kind: 'beast', element: 'hoa', boss: true },
+  // Phần hai: tay chân của Thần Tướng
+  maKim2: { kind: 'ghost', element: 'kim', boss: false, elite: true },
+  ma2: { kind: 'ghost', element: 'moc', boss: false, elite: true },
+  da2: { kind: 'golem', element: 'thuy', boss: false, elite: true },
+  sua2: { kind: 'beast', element: 'thuy', boss: false, elite: true },
+  than: { kind: 'golem', element: 'tho', boss: true, elite: true },
 }
 
 const say = (who: Who, text?: string, mood: Mood = 'calm'): Line => ({ who, text, mood })
@@ -95,5 +101,59 @@ export const CHAPTERS: Chapter[] = [
     frame('dien', say('bep', 'Thêm một cái bát thôi, có gì đâu.', 'happy'), say('maton', '...Có đùi gà không?')),
     frame('san', say('maton', 'Từ nay ta xin trông chuồng gà.'), say('b', 'Khoan. Ai trông cơ?', 'shock')),
     { ...frame('san', say('a', undefined, 'happy'), say('ts', 'Thôi, thêm người là thêm vui.', 'happy'), say('bep', undefined, 'shock')), note: 'Sáng hôm sau, chuồng gà lại vắng đi một con. Hết (?)' },
+  ] },
+  { title: 'Kết chính đạo: Bảng vàng', frames: [
+    { ...frame('chinh', say('guest-chinh', 'Chính đạo tới bái phỏng quý phái!'), say('ts', 'Mời vào. Nhớ lau chân nhé.')), note: 'Một năm sau, hoa nở kín cổng Vô Ưu Tông.' },
+    frame('chinh', say('guest-chinh', 'Quý phái đứng đầu bảng vàng năm nay!'), say('bep', 'Có thưởng gà không?', 'happy')),
+    frame('chinh', say('maton', 'Ta cũng tính là chính đạo hả?'), say('b', 'Trông gà cũng là tích đức.', 'happy')),
+    { ...frame('chinh', say('a', undefined, 'happy'), say('ts', 'Treo bảng cao lên, che chỗ mái dột.', 'happy'), say('bep', undefined, 'happy')), note: 'Mái không dột nữa. Bảng vàng thì hơi ẩm. Hết.' },
+  ] },
+  { title: 'Kết ma đạo: Hung danh', frames: [
+    { ...frame('ma', say('guest-ma', 'Thuộc hạ bái kiến Ma Chủ!'), say('ts', 'Ma Chủ nào? Ở đâu?', 'shock')), note: 'Một năm sau, trời trên Vô Ưu Tông đỏ như ớt.' },
+    frame('ma', say('guest-ma', 'Cách ngài xử án làm cả ma giới run sợ.'), say('a', 'Bọn con thì quen rồi.')),
+    frame('ma', say('maton', 'Ta làm Ma Tôn ba trăm năm, chưa ác tới vậy.'), say('bep', 'Than ít thôi. Rửa bát đi.', 'angry')),
+    { ...frame('ma', say('b', undefined, 'shock'), say('ts', 'Có ai dám tới đòi nợ gạo nữa không?', 'happy'), say('bep', undefined, 'happy')), note: 'Không ai dám. Người bán gạo còn gửi biếu thêm hai bao. Hết.' },
+  ] },
+  { title: 'Phi thăng: Nhớ khóa cửa', frames: [
+    frame('phithang', say('a', 'Tông Sư, cổng trời mở rồi.'), say('ts', 'Mang áo ấm. Trên đó gió lắm.', 'sad')),
+    frame('phithang', say('a', 'Con sẽ phù hộ tông môn.', 'happy'), say('bep', 'Phù hộ chuồng gà trước nhé.', 'sad')),
+    close('phithang', say('a', 'CON ĐI ĐÂY!', 'happy')),
+    { ...frame('dien', say('ts', 'Kho báu còn lại gì?'), say('bep', 'Dạ, một cái chổi. Vẫn khá mới.')), note: 'Tông môn đóng cửa trăm năm, rồi lại mở.' },
+  ] },
+  { title: '11. Con gà thứ mười hai', frames: [
+    { ...frame('san', say('bep', 'Con gà cuối cùng! Mất rồi!', 'sad'), say('maton', 'Đừng nhìn ta. Đêm qua ta ngủ.')), note: 'Vụ án tưởng đã khép lại từ lâu.' },
+    frame('san', say('a', 'Lông gà cháy xém này.', 'shock'), say('ts', 'Sét đánh trúng gà à?')),
+    frame('set', say('b', 'Lông rơi thành một đường thẳng.'), say('maKim2', 'Đường này cấm người đi bộ.')),
+    close('set', say('maKim2', 'ĐI BỘ THÌ ĂN SÉT!')),
+  ] },
+  { title: '12. Không bán chịu', frames: [
+    frame('choquy', say('ts', 'Chợ này có bán gà không?'), say('ma2', 'Có. Ba loại: mất, lạc, và lấy trộm.')),
+    frame('choquy', say('bep', 'Con nào tên Tiểu Hoa?', 'sad'), say('ma2', 'Con đó khách lớn đặt rồi.')),
+    frame('choquy', say('b', 'Khách nào?', 'angry'), say('ma2', 'To lắm. Đội vương miện. Trả bằng đá.')),
+    close('choquy', say('ma2', 'HỎI NHIỀU THÌ TÍNH PHÍ!')),
+  ] },
+  { title: '13. Tầng bị tẩy', frames: [
+    frame('day', say('a', 'Sơ đồ ghi tháp chỉ có tầng một.'), say('b', 'Vậy mình đang đứng ở tầng mấy?', 'shock')),
+    frame('day', say('da2', 'Tầng âm một. Phòng gửi đồ của Thần Tướng.'), say('ts', 'Có ai gửi gà không?')),
+    frame('day', say('da2', 'Có. Đã nhận, đã ký, đã cho ăn.'), say('bep', 'Cho ăn gì đấy?', 'angry')),
+    close('day', say('da2', 'BÍ MẬT CỦA KHÁCH HÀNG!')),
+  ] },
+  { title: '14. Đi nhẹ thôi', frames: [
+    frame('may', say('b', 'Mình đang đi trên mây thật à?', 'shock'), say('a', 'Đừng nhìn xuống.')),
+    frame('may', say('bep', 'Ta nghe tiếng cục tác!', 'happy'), say('ts', 'Bác nghe được từ đây á?', 'shock')),
+    frame('may', say('sua2', 'Đường này chỉ dành cho khách dự tiệc.'), say('a', 'Bọn ta đi cùng món chính.')),
+    close('may', say('sua2', 'THIỆP MỜI ĐÂU?')),
+  ] },
+  { title: '15. Ba con gà', frames: [
+    frame('tiec', say('than', 'Lại là các ngươi. Ta vừa được phong thần.'), say('ts', 'Trả gà cho bọn ta trước đã.', 'angry')),
+    frame('tiec', say('than', 'Ma Tôn nợ ta ba con. Ta mới lấy một.'), say('maton', 'Chuyện chín trăm năm trước mà!')),
+    frame('tiec', say('bep', 'Nợ của hắn, sao bắt gà của ta?', 'angry'), say('than', 'Hắn ăn cơm nhà ngươi thì nhà ngươi trả.')),
+    close('tiec', say('than', 'CÒN THIẾU HAI CON NỮA!')),
+  ] },
+  { title: 'Đoạn kết phần hai: Thêm hai cái bát', frames: [
+    frame('tiec', say('than', 'Thật ra... ta chưa ăn nó.'), say('bep', 'Tiểu Hoa! Béo lên hẳn!', 'happy')),
+    frame('tiec', say('than', 'Tiệc phong thần mà không ai đến.'), say('ts', 'Nên bắt gà để có người đi tìm?', 'shock')),
+    frame('dien', say('bep', 'Thêm hai cái bát. Một to, một rất to.', 'happy'), say('maton', 'Coi như trả nợ nhé.')),
+    { ...frame('san', say('a', undefined, 'happy'), say('ts', 'Ai trông chuồng gà tối nay?', 'happy'), say('b', undefined, 'shock')), note: 'Sáng hôm sau, chuồng gà thừa ra ba quả trứng. Hết thật.' },
   ] },
 ]

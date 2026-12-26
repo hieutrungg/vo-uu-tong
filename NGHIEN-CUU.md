@@ -96,8 +96,8 @@ Bảng màu gần đúng (ước lượng bằng mắt): giấy `#DDD5C5`, mực
 6. Nhật ký phái với sự kiện theo tính cách.
 7. Lưu trên máy.
 
-**Đã thêm sau MVP:** pháp bảo, công pháp, truyện tranh 12 chương.
-**Để sau:** truyền công, đạo lữ, bí cảnh.
+**Đã thêm sau MVP:** pháp bảo, công pháp, truyện tranh 12 chương, âm thanh tự tổng hợp (đàn tranh, sáo, trống, cồng).
+**Đã thêm:** Tháp Trấn Yêu, bí cảnh, cảnh giới Nguyên Anh và Hóa Thần. **Để sau:** truyền công, đạo lữ.
 **Bỏ, trừ khi bạn yêu cầu:** PvP, bang hội, chat, đấu giá, nạp tiền (đều cần máy chủ).
 
 ### Công nghệ đề xuất: TypeScript + Phaser + Vite, chạy trên web

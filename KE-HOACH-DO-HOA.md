@@ -1286,6 +1286,8 @@ QUY TẮC CHUNG
 
 #### K5. Rà soát và dọn code cũ
 
+Đã xong 25/12/2026. Từ đây game không còn hình SVG dự phòng: thiếu ảnh thì `npm run art:check` báo và `npm run build` dừng.
+
 Khi nào dùng: mọi hình đã vào game và bạn đã ưng.
 
 ```text
@@ -1310,62 +1312,62 @@ QUY TẮC CHUNG
 
 | Xong | Mã | Nội dung | File trong `art-src/` |
 |---|---|---|---|
-| ☐ | S1 | Ảnh mẫu phong cách | `style.png` |
-| ☐ | N01 | Thể Tu, nam, kiểu 0 | `char-the-nam-0.png` |
-| ☐ | N02 | Thể Tu, nam, kiểu 1 | `char-the-nam-1.png` |
-| ☐ | N03 | Thể Tu, nữ, kiểu 0 | `char-the-nu-0.png` |
-| ☐ | N04 | Thể Tu, nữ, kiểu 1 | `char-the-nu-1.png` |
-| ☐ | N05 | Kiếm Tu, nam, kiểu 0 | `char-kiem-nam-0.png` |
-| ☐ | N06 | Kiếm Tu, nam, kiểu 1 | `char-kiem-nam-1.png` |
-| ☐ | N07 | Kiếm Tu, nữ, kiểu 0 | `char-kiem-nu-0.png` |
-| ☐ | N08 | Kiếm Tu, nữ, kiểu 1 | `char-kiem-nu-1.png` |
-| ☐ | N09 | Pháp Tu, nam, kiểu 0 | `char-phap-nam-0.png` |
-| ☐ | N10 | Pháp Tu, nam, kiểu 1 | `char-phap-nam-1.png` |
-| ☐ | N11 | Pháp Tu, nữ, kiểu 0 | `char-phap-nu-0.png` |
-| ☐ | N12 | Pháp Tu, nữ, kiểu 1 | `char-phap-nu-1.png` |
-| ☐ | N13 | Y Tu, nam, kiểu 0 | `char-y-nam-0.png` |
-| ☐ | N14 | Y Tu, nam, kiểu 1 | `char-y-nam-1.png` |
-| ☐ | N15 | Y Tu, nữ, kiểu 0 | `char-y-nu-0.png` |
-| ☐ | N16 | Y Tu, nữ, kiểu 1 | `char-y-nu-1.png` |
-| ☐ | N17 | Tông Sư | `char-ts.png` |
-| ☐ | N18 | Bác bếp | `char-bep.png` |
-| ☐ | Y1 | Yêu Hồ, 4 hệ | `mon-beast.png` |
-| ☐ | Y2 | Oán Linh, 5 hệ | `mon-ghost.png` |
-| ☐ | Y3 | Thạch Yêu, 4 hệ | `mon-golem.png` |
-| ☐ | Y4 | Trùm ải 5: Thạch Vương | `mon-golem-tho-boss.png` |
-| ☐ | Y5 | Trùm cuối: Cửu Vĩ Ma Tôn | `mon-beast-hoa-boss.png` |
-| ☐ | B01 | Đại Điện, bậc 1 | `bld-hall-1.png` |
-| ☐ | B02 | Đại Điện, bậc 2 | `bld-hall-2.png` |
-| ☐ | B03 | Đại Điện, bậc 3 | `bld-hall-3.png` |
-| ☐ | B04 | Linh Điền, bậc 1 | `bld-field-1.png` |
-| ☐ | B05 | Linh Điền, bậc 2 | `bld-field-2.png` |
-| ☐ | B06 | Linh Điền, bậc 3 | `bld-field-3.png` |
-| ☐ | B07 | Mỏ Linh Thạch, bậc 1 | `bld-mine-1.png` |
-| ☐ | B08 | Mỏ Linh Thạch, bậc 2 | `bld-mine-2.png` |
-| ☐ | B09 | Mỏ Linh Thạch, bậc 3 | `bld-mine-3.png` |
-| ☐ | B10 | Luyện Đan Phòng, bậc 1 | `bld-alchemy-1.png` |
-| ☐ | B11 | Luyện Đan Phòng, bậc 2 | `bld-alchemy-2.png` |
-| ☐ | B12 | Luyện Đan Phòng, bậc 3 | `bld-alchemy-3.png` |
-| ☐ | B13 | Dẫn Tiên Đài, bậc 1 | `bld-recruit-1.png` |
-| ☐ | B14 | Dẫn Tiên Đài, bậc 2 | `bld-recruit-2.png` |
-| ☐ | B15 | Dẫn Tiên Đài, bậc 3 | `bld-recruit-3.png` |
-| ☐ | C01 | Sau núi (ải 1) | `bg-nui.png` |
-| ☐ | C02 | Rừng Trúc Rậm (ải 2) | `bg-rung.png` |
-| ☐ | C03 | Suối Lạnh (ải 3) | `bg-suoi.png` |
-| ☐ | C04 | Lò Gạch Hoang (ải 4) | `bg-lo.png` |
-| ☐ | C05 | Hang Thạch Vương (ải 5) | `bg-hang.png` |
-| ☐ | C06 | Bãi Kiếm Gãy (ải 6) | `bg-kiem.png` |
-| ☐ | C07 | Đầm Sương Độc (ải 7) | `bg-dam.png` |
-| ☐ | C08 | Núi Lửa Nhỏ (ải 8) | `bg-lua.png` |
-| ☐ | C09 | Cổng Âm Dương (ải 9) | `bg-cong.png` |
-| ☐ | C10 | Đêm trước hang Ma Tôn (ải 10) | `bg-dem.png` |
-| ☐ | C11 | Sân tông môn (chỉ trong truyện) | `bg-san.png` |
-| ☐ | C12 | Trong Đại Điện (chỉ trong truyện) | `bg-dien.png` |
-| ☐ | C13 | Bản đồ tông môn | `map.png` |
-| ☐ | V1 | 6 pháp bảo | `artifacts.png` |
-| ☐ | V2 | 10 biểu tượng | `icons.png` |
-| ☐ | V3 | 6 hiệu ứng trận đấu | `effects.png` |
-| ☐ | V4 | Nền giấy | `paper.png` |
+| ☑ | S1 | Ảnh mẫu phong cách | `style.png` |
+| ☑ | N01 | Thể Tu, nam, kiểu 0 | `char-the-nam-0.png` |
+| ☑ | N02 | Thể Tu, nam, kiểu 1 | `char-the-nam-1.png` |
+| ☑ | N03 | Thể Tu, nữ, kiểu 0 | `char-the-nu-0.png` |
+| ☑ | N04 | Thể Tu, nữ, kiểu 1 | `char-the-nu-1.png` |
+| ☑ | N05 | Kiếm Tu, nam, kiểu 0 | `char-kiem-nam-0.png` |
+| ☑ | N06 | Kiếm Tu, nam, kiểu 1 | `char-kiem-nam-1.png` |
+| ☑ | N07 | Kiếm Tu, nữ, kiểu 0 | `char-kiem-nu-0.png` |
+| ☑ | N08 | Kiếm Tu, nữ, kiểu 1 | `char-kiem-nu-1.png` |
+| ☑ | N09 | Pháp Tu, nam, kiểu 0 | `char-phap-nam-0.png` |
+| ☑ | N10 | Pháp Tu, nam, kiểu 1 | `char-phap-nam-1.png` |
+| ☑ | N11 | Pháp Tu, nữ, kiểu 0 | `char-phap-nu-0.png` |
+| ☑ | N12 | Pháp Tu, nữ, kiểu 1 | `char-phap-nu-1.png` |
+| ☑ | N13 | Y Tu, nam, kiểu 0 | `char-y-nam-0.png` |
+| ☑ | N14 | Y Tu, nam, kiểu 1 | `char-y-nam-1.png` |
+| ☑ | N15 | Y Tu, nữ, kiểu 0 | `char-y-nu-0.png` |
+| ☑ | N16 | Y Tu, nữ, kiểu 1 | `char-y-nu-1.png` |
+| ☑ | N17 | Tông Sư | `char-ts.png` |
+| ☑ | N18 | Bác bếp | `char-bep.png` |
+| ☑ | Y1 | Yêu Hồ, 4 hệ | `mon-beast.png` |
+| ☑ | Y2 | Oán Linh, 5 hệ | `mon-ghost.png` |
+| ☑ | Y3 | Thạch Yêu, 4 hệ | `mon-golem.png` |
+| ☑ | Y4 | Trùm ải 5: Thạch Vương | `mon-golem-tho-boss.png` |
+| ☑ | Y5 | Trùm cuối: Cửu Vĩ Ma Tôn | `mon-beast-hoa-boss.png` |
+| ☑ | B01 | Đại Điện, bậc 1 | `bld-hall-1.png` |
+| ☑ | B02 | Đại Điện, bậc 2 | `bld-hall-2.png` |
+| ☑ | B03 | Đại Điện, bậc 3 | `bld-hall-3.png` |
+| ☑ | B04 | Linh Điền, bậc 1 | `bld-field-1.png` |
+| ☑ | B05 | Linh Điền, bậc 2 | `bld-field-2.png` |
+| ☑ | B06 | Linh Điền, bậc 3 | `bld-field-3.png` |
+| ☑ | B07 | Mỏ Linh Thạch, bậc 1 | `bld-mine-1.png` |
+| ☑ | B08 | Mỏ Linh Thạch, bậc 2 | `bld-mine-2.png` |
+| ☑ | B09 | Mỏ Linh Thạch, bậc 3 | `bld-mine-3.png` |
+| ☑ | B10 | Luyện Đan Phòng, bậc 1 | `bld-alchemy-1.png` |
+| ☑ | B11 | Luyện Đan Phòng, bậc 2 | `bld-alchemy-2.png` |
+| ☑ | B12 | Luyện Đan Phòng, bậc 3 | `bld-alchemy-3.png` |
+| ☑ | B13 | Dẫn Tiên Đài, bậc 1 | `bld-recruit-1.png` |
+| ☑ | B14 | Dẫn Tiên Đài, bậc 2 | `bld-recruit-2.png` |
+| ☑ | B15 | Dẫn Tiên Đài, bậc 3 | `bld-recruit-3.png` |
+| ☑ | C01 | Sau núi (ải 1) | `bg-nui.png` |
+| ☑ | C02 | Rừng Trúc Rậm (ải 2) | `bg-rung.png` |
+| ☑ | C03 | Suối Lạnh (ải 3) | `bg-suoi.png` |
+| ☑ | C04 | Lò Gạch Hoang (ải 4) | `bg-lo.png` |
+| ☑ | C05 | Hang Thạch Vương (ải 5) | `bg-hang.png` |
+| ☑ | C06 | Bãi Kiếm Gãy (ải 6) | `bg-kiem.png` |
+| ☑ | C07 | Đầm Sương Độc (ải 7) | `bg-dam.png` |
+| ☑ | C08 | Núi Lửa Nhỏ (ải 8) | `bg-lua.png` |
+| ☑ | C09 | Cổng Âm Dương (ải 9) | `bg-cong.png` |
+| ☑ | C10 | Đêm trước hang Ma Tôn (ải 10) | `bg-dem.png` |
+| ☑ | C11 | Sân tông môn (chỉ trong truyện) | `bg-san.png` |
+| ☑ | C12 | Trong Đại Điện (chỉ trong truyện) | `bg-dien.png` |
+| ☑ | C13 | Bản đồ tông môn | `map.png` |
+| ☑ | V1 | 6 pháp bảo | `artifacts.png` |
+| ☑ | V2 | 10 biểu tượng | `icons.png` |
+| ☑ | V3 | 6 hiệu ứng trận đấu | `effects.png` |
+| ☑ | V4 | Nền giấy | `paper.png` |
 
 Tổng cộng 56 ảnh và 5 prompt code.
 
