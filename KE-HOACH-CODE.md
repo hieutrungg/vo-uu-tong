@@ -1,6 +1,6 @@
 # Kế hoạch code: tháp, cảnh giới, phần ba
 
-Ngày lập: 26/12/2026. Trạng thái: **đợt 1 và 3a đã xong.** 3a nằm trên nhánh `phan-ba`, không gộp vào `main` trước khi xong 3b.
+Ngày lập: 26/12/2026. Trạng thái: **đợt 1, 3a và 3b đã xong, đã commit.**
 
 Đây là phần code của `KE-HOACH-TIEP-THEO.md` (bước 3, 4, 5), đã đối chiếu với code ở commit `82a2e68`. Tranh, prompt và cốt truyện vẫn theo bản đó. Chỗ nào hai bản khác nhau thì theo bản này.
 

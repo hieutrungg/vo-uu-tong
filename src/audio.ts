@@ -113,6 +113,40 @@ function bird(freq: number): Float32Array {
   }
   return finish(o)
 }
+/** Nước bắn: tiếng ào ngắn rồi một chùm bọt, mỗi bọt là một nốt vút lên. */
+function splash(freq: number): Float32Array {
+  const o = gust(0.5, p => freq * (3 - 2 * p), 0.7, p => Math.exp(-7 * p) * Math.min(1, p * 60)), pick = hiss(Math.round(freq))
+  for (let b = 0; b < 9; b++) {
+    const from = Math.round((0.03 + 0.035 * b) * RATE), f = freq * (1.4 + 0.5 * pick()), n = Math.round(0.05 * RATE)
+    for (let i = 0, phase = 0; i < n; i++) { phase += (TAU * f * (1 + 0.9 * (i / n))) / RATE; o[from + i] += 0.4 * Math.sin(phase) * Math.sin(Math.PI * (i / n)) }
+  }
+  return finish(o)
+}
+/** Tiếng nổ lép bép, thưa dần: lửa, đá lăn, sét. rough là số tiếng nổ mỗi giây lúc đầu. */
+function crackle(sec: number, center: (p: number) => number, rough: number, fall: number): Float32Array {
+  const o = band(blank(sec), center, 0.5, 23), chance = hiss(41)
+  let pop = 0
+  for (let i = 0; i < o.length; i++) {
+    const p = i / o.length
+    if (chance() * 0.5 + 0.5 < (rough / RATE) * (1 - p)) pop = 1
+    pop *= 0.996
+    o[i] *= Math.min(1, i / 60) * Math.exp(-fall * p) * (0.35 + 2 * pop)
+  }
+  return finish(o)
+}
+/** Tiếng gầm: âm trầm rè, cao độ vút lên rồi hạ xuống. */
+function growl(freq: number): Float32Array {
+  const o = band(blank(0.8), p => freq * (5 + 6 * Math.sin(Math.PI * p)), 0.4, 31)
+  let phase = 0
+  for (let i = 0; i < o.length; i++) {
+    const p = i / o.length
+    phase += (TAU * freq * (0.8 + 0.6 * Math.sin(Math.PI * p ** 0.7))) / RATE
+    o[i] = Math.sin(Math.PI * p ** 0.6) * (Math.tanh(3 * Math.sin(phase) + 2 * Math.sin(phase * 0.5)) + 0.8 * o[i]) * (0.7 + 0.3 * Math.sin(TAU * 27 * (i / RATE)))
+  }
+  return finish(o)
+}
+/** Lưỡi kiếm ngân: sáng, dài, không trầm như chuông. */
+const ring = (f: number) => metal(f, 1.6, [[1, 0.7, 0.5], [1.51, 0.5, 0.45, 0.01], [2.32, 0.6, 0.4], [3.14, 0.5, 0.3, 0.02], [4.61, 0.3, 0.2]])
 
 const INSTRUMENTS = {
   zheng: { gain: 0.44, make: (m: number) => pluck(hz(m)) },
@@ -127,6 +161,13 @@ const INSTRUMENTS = {
   wind: { gain: 0.05, make: () => gust(9, p => 260 + 240 * Math.sin(Math.PI * p), 0.15, p => Math.sin(Math.PI * p) ** 2) },
   slash: { gain: 0.3, make: (m: number) => gust(0.26, p => hz(m) * (0.5 + 1.6 * p), 0.45, p => Math.sin(Math.PI * p ** 0.6) ** 2) },
   paper: { gain: 0.16, make: () => gust(0.2, p => 2600 + 1500 * p, 0.9, p => Math.sin(Math.PI * p) * (0.6 + 0.4 * Math.sin(p * 40))) },
+  sweep: { gain: 0.3, make: (m: number) => gust(0.55, p => hz(m) * (0.4 + 1.8 * Math.sin(Math.PI * p)), 0.4, p => Math.sin(Math.PI * p ** 0.7) ** 2) },
+  ring: { gain: 0.12, make: (m: number) => ring(hz(m)) },
+  water: { gain: 0.26, make: (m: number) => splash(hz(m)) },
+  fire: { gain: 0.34, make: (m: number) => crackle(0.6, p => hz(m) * (1 + 2 * Math.exp(-6 * p)), 90, 4) },
+  rock: { gain: 0.42, make: (m: number) => crackle(0.5, p => hz(m) * (1.6 - p), 50, 6) },
+  thunder: { gain: 0.5, make: (m: number) => crackle(1.5, p => hz(m) * (0.5 + 9 * Math.exp(-14 * p)), 60, 4) },
+  growl: { gain: 0.26, make: (m: number) => growl(hz(m)) },
 }
 export type Instrument = keyof typeof INSTRUMENTS
 export const sample = (i: Instrument, midi: number, sec: number) => INSTRUMENTS[i].make(midi, sec)
@@ -223,9 +264,31 @@ const SFX = {
   forge: [hit(0, 'clang', 76), hit(0.24, 'clang', 76, 0.8), hit(0.48, 'clang', 81), hit(0.66, 'chime', 90, 0.8)],
   melt: [hit(0, 'slash', 60, 0.7), hit(0.1, 'clang', 62, 0.5)],
   study: [hit(0, 'paper', 60), hit(0.15, 'zheng', 69, 0.8), hit(0.3, 'zheng', 74, 0.8)],
-  attack: [hit(0, 'slash', 84, 0.8), hit(0.07, 'drum', 45, 0.55)],
-  skill: [hit(0, 'slash', 77), hit(0.08, 'drum', 38), hit(0.08, 'gong', 57, 0.45)],
-  heal: [hit(0, 'chime', 81, 0.7), hit(0.08, 'chime', 86, 0.7), hit(0.16, 'chime', 90, 0.7)],
+  // Mỗi chiêu một tiếng, tên theo moveOf trong src/strike.ts. Phát lúc xuất chiêu; tiếng trúng đòn là hit-<hệ>.
+  'the-thuong': [hit(0, 'slash', 65, 0.5), hit(0.1, 'drum', 45, 0.7)],
+  'the-phu': [hit(0, 'slash', 60, 0.7), hit(0.1, 'drum', 38), hit(0.19, 'drum', 33, 0.8), hit(0.12, 'rock', 57, 0.7)],
+  'the-tuyet': [hit(0, 'bell', 50, 1.1), hit(0, 'drum', 36, 0.8), hit(0.12, 'gong', 45, 0.4)],
+  'kiem-thuong': [hit(0, 'slash', 86, 0.8), hit(0.08, 'ring', 86, 0.5)],
+  'kiem-phu': [hit(0, 'sweep', 79), hit(0.06, 'ring', 81, 0.6), hit(0.14, 'slash', 84, 0.5)],
+  'kiem-tuyet': [hit(0, 'ring', 74, 1.2), hit(0, 'slash', 91, 0.7), hit(0.14, 'gong', 50, 0.5), hit(0.14, 'drum', 33)],
+  'phap-thuong': [hit(0, 'zheng', 81, 0.5), hit(0.06, 'zheng', 86, 0.5), hit(0, 'sweep', 74, 0.4)],
+  'phap-phu': [hit(0, 'flute', 93, 0.9, 0.12), hit(0.08, 'slash', 96, 0.9), hit(0.1, 'ring', 93, 0.4)],
+  'phap-tuyet': [...sweep(0, 0, 9, 0.022, 0.7), hit(0.02, 'sweep', 67, 0.8), hit(0.2, 'thunder', 48, 0.5)],
+  'y-thuong': [hit(0, 'chime', 81, 0.7), hit(0.08, 'chime', 86, 0.7), hit(0.16, 'chime', 90, 0.7)],
+  'y-phu': [hit(0, 'ring', 98, 0.4), hit(0.06, 'ring', 100, 0.4), hit(0.12, 'ring', 103, 0.4), hit(0.2, 'water', 60, 0.5)],
+  'y-tuyet': [hit(0, 'chime', 74, 0.7), hit(0.07, 'chime', 78, 0.7), hit(0.14, 'chime', 81, 0.7), hit(0.21, 'chime', 86, 0.8), hit(0.1, 'flute', 86, 1, 0.7)],
+  'hit-kim': [hit(0, 'clang', 79, 0.9), hit(0, 'drum', 45, 0.4)],
+  'hit-moc': [hit(0, 'wood', 58, 1.6), hit(0.05, 'wood', 63, 1.2), hit(0, 'paper', 60, 0.8)],
+  'hit-thuy': [hit(0, 'water', 64), hit(0, 'drum', 43, 0.35)],
+  'hit-hoa': [hit(0, 'fire', 69), hit(0, 'drum', 41, 0.4)],
+  'hit-tho': [hit(0, 'rock', 60), hit(0, 'drum', 36, 0.6)],
+  crit: [hit(0, 'ring', 91, 0.7), hit(0.03, 'gong', 62, 0.35)],
+  cover: [hit(0, 'clang', 67, 0.8), hit(0, 'drum', 43, 0.5)],
+  thunder: [hit(0, 'thunder', 52, 1.2), hit(0.02, 'drum', 31, 0.8)],
+  poison: [hit(0, 'water', 52, 0.7), hit(0.12, 'water', 57, 0.5)],
+  charge: [hit(0, 'sweep', 55), hit(0.1, 'drum', 36, 0.5), hit(0.26, 'drum', 38, 0.7), hit(0.42, 'drum', 41, 0.9)],
+  rage: [hit(0, 'growl', 45), hit(0.05, 'drum', 33, 0.8)],
+  start: [hit(0, 'gong', 48, 0.8), hit(0, 'drum', 36), hit(0.2, 'drum', 36, 0.7), hit(0.35, 'drum', 38)],
   guard: [hit(0, 'bell', 57, 0.7), hit(0, 'drum', 43, 0.4)],
   stun: [hit(0, 'bell', 86, 0.5), hit(0.1, 'bell', 85, 0.4)],
   reflect: [hit(0, 'clang', 88, 0.7)],
@@ -267,7 +330,7 @@ export function wire(c: BaseAudioContext): typeof buses {
   for (const [bus, amount] of [[out.music, 0.5], [out.sfx, 0.22]] as const) { const send = gain(hall); send.gain.value = amount; bus.connect(send) }
   return out
 }
-export function strike(c: BaseAudioContext, out: AudioNode, n: Note, when: number, sec: number) {
+function bufferOf(c: BaseAudioContext, n: Note, sec: number): AudioBuffer {
   const key = `${n.inst}-${n.midi}-${n.inst === 'flute' ? sec.toFixed(2) : ''}`
   let buffer = buffers.get(key)
   if (!buffer) {
@@ -276,8 +339,11 @@ export function strike(c: BaseAudioContext, out: AudioNode, n: Note, when: numbe
     buffer.getChannelData(0).set(data)
     buffers.set(key, buffer)
   }
+  return buffer
+}
+export function strike(c: BaseAudioContext, out: AudioNode, n: Note, when: number, sec: number) {
   const src = c.createBufferSource(), g = c.createGain()
-  src.buffer = buffer
+  src.buffer = bufferOf(c, n, sec)
   g.gain.value = n.vel * INSTRUMENTS[n.inst].gain
   // Nốt đàn dài thì nhấn dây cho rung
   if (n.inst === 'zheng' && sec > 1.2) for (let i = 0; i < 6; i++) src.playbackRate.linearRampToValueAtTime(i % 2 ? 1 : 1.012, when + 0.45 + i * 0.1)
@@ -341,6 +407,13 @@ export function play(name: Sound) {
   if (now - (lastPlayed.get(name) ?? -1) < 0.05) return
   lastPlayed.set(name, now)
   for (const n of SOUNDS[name]) strike(ctx, buses.sfx, n, now + n.at, n.len)
+}
+
+/** Tổng hợp sẵn các tiếng, mỗi nhịp một nốt, để lần đầu ra chiêu không khựng hình. */
+export function warm(names: Sound[]) {
+  const c = ctx, notes = names.flatMap(n => SOUNDS[n])
+  const next = () => { const n = notes.pop(); if (!c || !n) return; bufferOf(c, n, n.len); setTimeout(next, 8) }
+  next()
 }
 
 /** Trình duyệt chỉ cho phát tiếng sau cú chạm đầu tiên của người chơi. */

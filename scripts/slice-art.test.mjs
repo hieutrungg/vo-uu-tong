@@ -15,6 +15,17 @@ function sheet() {
   rect(90, 20, 6, 6, [240, 100, 165])
   return { data, w: W, h: H }
 }
+test('tờ có đồ đỏ thẫm: giữ đồ đỏ, vẫn xóa khe hồng', () => {
+  const alpha = (color, red) => {
+    const img = sheet()
+    for (let y = 20; y < 26; y++) for (let x = 90; x < 96; x++) img.data.set([...color, 255], (y * W + x) * 4)
+    cutout(img, red)
+    return img.data[(22 * W + 92) * 4 + 3]
+  }
+  assert.equal(alpha([190, 25, 70], false), 0)
+  assert.equal(alpha([190, 25, 70], true), 255)
+  assert.equal(alpha([250, 120, 240], true), 0)
+})
 test('tách nền hồng, giữ thứ tự đọc, gộp mảnh rời', () => {
   const img = sheet()
   cutout(img)

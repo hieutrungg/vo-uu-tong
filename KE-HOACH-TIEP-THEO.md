@@ -1,6 +1,6 @@
 # Kế hoạch chặng tiếp theo: Vô Ưu Tông
 
-Ngày lập: 26/12/2026. Trạng thái: **bước 1 tới 4 đã xong. Luật tháp đã commit (`2618570`, nhánh `thap-dia-the`), phần còn lại chưa commit. Bước 5 chờ duyệt.**
+Ngày lập: 26/12/2026. Trạng thái: **cả 5 bước đã xong, đã commit.**
 
 Chặng này có 5 bước, khoảng 44 ảnh. Bước 1 và 2 gần như chỉ là tranh. Bước 3, 4, 5 có cả tranh lẫn code.
 
@@ -87,6 +87,8 @@ Bài học: đính kèm một tranh nền đã xong thì Codex chép luôn dãy 
 - Ba loài mới mới có bậc một. Bậc hai của chúng vẽ ở bước 5; trước lúc đó tầng 21 trở lên chỉ dùng ba loài cũ.
 
 ## Bước 5. Phần ba: Long Cung, ải 16 tới 20 (17 ảnh)
+
+**Đã xong 26/12/2026.** Luật lấy nguyên từ nhánh `phan-ba` (`8b422bf`), nên khi commit thì không gộp nhánh đó thêm lần nữa. Mốc quà sao thứ năm là 50 sao, không phải 45: người đã đủ 45/45 sẽ không bao giờ vượt qua mốc 45 được nữa. Tờ có đồ đỏ thẫm phải khai trong `RED` ở `scripts/slice-art.mjs`, không thì bộ cắt khoét thủng.
 
 **Truyện:** nối đúng câu cuối phần hai, chuồng gà thừa ra ba quả trứng. Hai quả nở ra gà, quả thứ ba nở ra rồng. Tiểu Hoa đã ấp nhầm trứng của Long Vương.
 

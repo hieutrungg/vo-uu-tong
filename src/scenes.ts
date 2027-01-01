@@ -1,9 +1,11 @@
 import Phaser from 'phaser'
-import { play } from './audio.ts'
+import { SOUNDS, play, warm } from './audio.ts'
+import type { Sound } from './audio.ts'
 import { BUILDING_ORIGIN, COURT, ELEMENT_COLOR, FALLS, FRONTS, GATE, HOME, HORIZON, ISLES, LANDABLE, PEN, PERCHES, PETS, PROPS, SITES, SIZE, TOOLS, WORLD, artUrl, buildingName, buildingTier, discipleName, foreground, gearArt, ground, haloName, monsterName, mount, poseName, propSpot } from './art.ts'
 import type { Isle, Pose } from './art.ts'
 import { covers, wander } from './flight.ts'
 import type { Spot } from './flight.ts'
+import { moveOf } from './strike.ts'
 import { BUILDINGS, JOB_NAMES, WARN, canBreak, isAway, isGuard, isJob, isKiep, siegeFoes, targetName, workers, ROLES } from './game.ts'
 import type { Ask, BattleResult, BuildingId, Command, Disciple, Element, Enemy, Job, LandId, Role, Siege, State, Target, Trait } from './game.ts'
 
@@ -109,7 +111,7 @@ const FAR = 0.3
 const MARGIN = 900
 
 /** Hiệu ứng trận đấu: tên file fx-<tên>. */
-const FX = ['slash', 'slash-big', 'heal', 'guard', 'stun', 'reflect', 'poison', 'taunt', 'charge', 'burst', 'rage', 'thunder'] as const
+const FX = ['slash', 'slash-big', 'heal', 'guard', 'stun', 'reflect', 'poison', 'taunt', 'charge', 'burst', 'rage', 'thunder', 'hit-kim', 'hit-moc', 'hit-thuy', 'hit-hoa', 'hit-tho', 'array', 'sword', 'sweep', 'needles', 'lotus', 'quake', 'bell'] as const
 const FX_H = 256
 
 const QUIPS: Record<Trait, string[]> = {
@@ -628,7 +630,7 @@ export class SectScene extends Phaser.Scene {
 }
 
 export interface BattleData { team: (Disciple | null)[]; maxHp: (number | null)[]; enemies: Enemy[]; /** Đội của tông môn khác, đứng vào chỗ yêu ma */ rivals?: { team: (Disciple | null)[]; maxHp: (number | null)[] }; /** Tên tranh nền */ field: string; land?: LandId; /** Trận đang đánh, tính tới đâu diễn tới đó */ fight: Generator<Ask, BattleResult, Command | undefined>; /** Tới lượt một người phe ta; không trả lệnh thì người đó tự đánh */ ask: (a: Ask) => Promise<Command | undefined>; onRound: (n: number) => void; onDone: (result: BattleResult) => void }
-interface Unit { img: Phaser.GameObjects.Image; bar: Phaser.GameObjects.Rectangle; frame: Phaser.GameObjects.Rectangle; label: Phaser.GameObjects.Text; aura: Phaser.GameObjects.Ellipse; /** Khí tượng sau lưng */ halo?: Phaser.GameObjects.Image; shade: Phaser.GameObjects.Image; relic?: Phaser.GameObjects.Image; weapon?: Phaser.GameObjects.Image; spirit?: Phaser.GameObjects.Image; x: number; y: number; max: number; tall: number; still: string; poses: Poses; color: number; /** Đánh xa: phóng phép chứ không lao tới */ far: boolean; /** Cú bật lùi đang diễn, và lúc nó xong */ reel?: Phaser.Tweens.TweenChain; steady?: Promise<void> }
+interface Unit { img: Phaser.GameObjects.Image; bar: Phaser.GameObjects.Rectangle; frame: Phaser.GameObjects.Rectangle; label: Phaser.GameObjects.Text; aura: Phaser.GameObjects.Ellipse; /** Khí tượng sau lưng */ halo?: Phaser.GameObjects.Image; shade: Phaser.GameObjects.Image; relic?: Phaser.GameObjects.Image; weapon?: Phaser.GameObjects.Image; spirit?: Phaser.GameObjects.Image; x: number; y: number; max: number; tall: number; still: string; poses: Poses; element: Element; role: Role; color: number; /** Đánh xa: phóng phép chứ không lao tới */ far: boolean; /** Cú bật lùi đang diễn, và lúc nó xong */ reel?: Phaser.Tweens.TweenChain; steady?: Promise<void> }
 const PLACES = [[610, 590], [540, 760], [430, 540], [340, 670], [250, 800]]
 
 export class BattleScene extends Phaser.Scene {
@@ -686,6 +688,7 @@ export class BattleScene extends Phaser.Scene {
       const u = this.units.get(5 + i)!
       void ensure(this, `${monsterName(e)}-hurt`, (e.boss ? 2 : 1) * MONSTER_H * 1.25).then(hurt => { u.poses = { hurt } })
     })
+    warm((Object.keys(SOUNDS) as Sound[]).filter(n => /-|^(crit|cover|thunder|poison|charge|rage|guard|stun|reflect|fall|boom)$/.test(n)))
     void this.replay()
   }
 
@@ -731,7 +734,7 @@ export class BattleScene extends Phaser.Scene {
     if (spirit && !calm) this.tweens.add({ targets: spirit, scaleY: spirit.scaleY * 1.06, duration: 480 + pos * 50, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' })
     const ring = gear && haloName(gear), halo = ring ? this.add.image(x, y, ring).setDisplaySize(tall * 1.05, tall * 1.05).setAlpha(0.8).setDepth(y - 2) : undefined
     if (halo && !calm) this.tweens.add({ targets: halo, angle: 360, duration: 60000, repeat: -1 })
-    this.units.set(pos, { img, bar, frame, label, aura, halo, shade, relic, weapon, spirit, x, y, max, tall, still: key, poses: {}, color, far: role === 'phap' || role === 'y' })
+    this.units.set(pos, { img, bar, frame, label, aura, halo, shade, relic, weapon, spirit, x, y, max, tall, still: key, poses: {}, element, role, color, far: role === 'phap' || role === 'y' })
     if (!calm) this.tweens.add({ targets: img, scaleY: scale * 1.025, duration: 700 + pos * 40, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' })
   }
 
@@ -778,13 +781,68 @@ export class BattleScene extends Phaser.Scene {
       ] })
     }
   }
-  /** Cầu phép bay từ người ra đòn tới mục tiêu. */
-  private async bolt(from: Unit, to: Unit, dir: number) {
-    const x = from.img.x + dir * from.tall * 0.35, y = from.img.y - from.tall * 0.5, end = to.y - to.tall * 0.45
+  /** Cầu phép bay tới mục tiêu: từ tay người ra đòn, hoặc từ trên trời xuống. */
+  private async bolt(from: Unit, to: Unit, dir: number, sky = false) {
+    const x = sky ? to.x - dir * 170 : from.img.x + dir * from.tall * 0.35, y = sky ? to.y - to.tall - 330 : from.img.y - from.tall * 0.5, end = to.y - to.tall * 0.45
     const angle = Phaser.Math.RadToDeg(Math.atan2(end - y, to.x - x)), size = from.tall * 0.4
     const parts = [this.light(x, y, size * 2.4, size, from.color, angle), this.light(x, y, size, size * 0.5, 0xffffff, angle)]
     await this.tween({ targets: parts, x: to.x, y: end, duration: 190, ease: 'Sine.easeIn' })
     for (const p of parts) p.destroy()
+  }
+  /** Mưa phép: mỗi địch một cầu chính, thêm hai cầu nhỏ rơi quanh cho dày. Bật giảm chuyển động thì chỉ có cầu chính. */
+  private rain(from: Unit, to: Unit, dir: number) {
+    if (!calm) for (const [dx, delay] of [[-70, 70], [60, 130]]) {
+      const x = to.x + dx, y = to.y - to.tall * 0.1, drop = this.light(x - dir * 150, y - 480, 100, 26, from.color, dir * 72)
+      this.tweens.add({ targets: drop, x, y, delay, duration: 170, ease: 'Sine.easeIn', onComplete: () => drop.destroy() })
+    }
+    return this.bolt(from, to, dir, true)
+  }
+  /** Tia Xuyên tâm: vụt dài ra tới mục tiêu rồi tắt dần sau khi trúng. */
+  private async beam(from: Unit, to: Unit, dir: number) {
+    const x = from.img.x + dir * from.tall * 0.3, y = from.img.y - from.tall * 0.5, dx = to.x + dir * 60 - x, dy = to.y - to.tall * 0.45 - y
+    const parts = [[70, from.color], [22, 0xffffff]].map(([h, color]) => this.light(x + dx / 2, y + dy / 2, Math.hypot(dx, dy) * 1.25, h, color, Phaser.Math.RadToDeg(Math.atan2(dy, dx))))
+    for (const p of parts) {
+      const full = p.displayHeight
+      p.displayHeight = 2
+      this.tweens.chain({ targets: p, onComplete: () => p.destroy(), tweens: [{ displayHeight: full, duration: 150, ease: 'Quad.easeIn' }, { displayHeight: 1, alpha: 0, duration: 260, ease: 'Quad.easeOut' }] })
+    }
+    await this.tween({ targets: from.img, x: from.img.x, duration: 160 })
+  }
+  /** Ba mũi kim bay thẳng tới mục tiêu. */
+  private async needles(from: Unit, to: Unit, dir: number) {
+    const x = from.img.x + dir * from.tall * 0.35, y = from.img.y - from.tall * 0.5, end = to.y - to.tall * 0.45, size = from.tall * 0.85
+    const img = this.add.image(x, y, `fx-needles@${FX_H}`).setDisplaySize(size, size).setFlipX(dir < 0).setDepth(2600).setRotation(Math.atan2(end - y, to.x - x) + (dir < 0 ? Math.PI : 0))
+    await this.tween({ targets: img, x: to.x, y: end, duration: 190, ease: 'Sine.easeIn' })
+    img.destroy()
+  }
+  /** Hình trải trên mặt đất quanh chân: trận đồ, vòng chấn động. flat là độ dẹt. */
+  private floor(u: Unit, name: 'array' | 'quake' | 'lotus', size: number, flat: number, fade: number) {
+    const w = u.tall * size, img = this.add.image(u.img.x, u.y - 4, `fx-${name}@${FX_H}`).setDisplaySize(w, w * flat).setDepth(name === 'lotus' ? u.y - 1 : 1), { scaleX, scaleY } = img
+    if (name === 'array') {
+      const shine = this.light(img.x, img.y, w * 1.15, w * 0.5, u.color).setDepth(0.9)
+      this.tweens.add({ targets: shine, alpha: 0, delay: 170, duration: fade, onComplete: () => shine.destroy() })
+    }
+    if (!calm) this.tweens.add({ targets: img, scaleX: { from: scaleX * 0.35, to: scaleX }, scaleY: { from: scaleY * 0.35, to: scaleY }, duration: 170, ease: 'Quad.easeOut' })
+    this.tweens.add({ targets: img, alpha: 0, delay: 170, duration: fade, ease: 'Quad.easeIn', onComplete: () => img.destroy() })
+  }
+  /** Cự kiếm rơi từ trời cùng lúc người lao tới, cắm xuống rồi tan. */
+  private skySword(u: Unit) {
+    const h = u.tall * 1.7, land = u.y - h * 0.42, img = this.add.image(u.x, calm ? land : land - 520, `fx-sword@${FX_H}`).setDisplaySize(h, h).setDepth(2550)
+    this.tweens.chain({ targets: img, onComplete: () => img.destroy(), tweens: [{ y: land, duration: 130, ease: 'Quad.easeIn' }, { alpha: 0, delay: 180, duration: 260 }] })
+  }
+  /** Kiếm khí quét ngang cả hàng, đi từ trước mặt người chém ra sau lưng địch. */
+  private sweep(prey: Unit[], dir: number) {
+    const mid = (f: (u: Unit) => number) => prey.reduce((sum, u) => sum + f(u), 0) / prey.length, x = mid(u => u.x), y = mid(u => u.y - u.tall * 0.4), size = prey[0].tall * 1.8
+    const img = this.add.image(x - dir * (calm ? 0 : 170), y, `fx-sweep@${FX_H}`).setDisplaySize(size, size).setFlipX(dir < 0).setDepth(2550)
+    this.tweens.add({ targets: img, x: x + dir * (calm ? 0 : 150), alpha: { from: 1, to: 0 }, duration: 380, ease: 'Quad.easeOut', onComplete: () => img.destroy() })
+  }
+  /** Đốm linh khí xanh bay lên quanh người vừa được chữa. */
+  private motes(u: Unit) {
+    if (calm) return
+    for (let i = 0; i < 7; i++) {
+      const size = 12 + (i % 3) * 8, m = this.light(u.x + (i - 3) * u.tall * 0.1, u.y - u.tall * (0.05 + (i % 3) * 0.12), size, size, 0x9dff9a)
+      this.tweens.add({ targets: m, y: m.y - u.tall * 0.6, x: m.x + (i % 2 ? 12 : -12), alpha: 0, delay: i * 35, duration: 620, ease: 'Sine.easeOut', onComplete: () => m.destroy() })
+    }
   }
   /** Trúng đòn: khựng lại lóe trắng, đổi dáng, bật lùi rồi mới về chỗ. */
   private struck(u: Unit, dir: number, heavy: boolean) {
@@ -831,6 +889,7 @@ export class BattleScene extends Phaser.Scene {
   private async replay() {
     const { fight, ask, land } = this.info
     let round = 0, shown = 0
+    play('start')
     await this.tween({ targets: this.cameras.main, alpha: { from: 0, to: 1 }, duration: 350 })
     for (;;) {
      const { events } = this.step.value
@@ -839,7 +898,7 @@ export class BattleScene extends Phaser.Scene {
       if (this.finished) return
       if (e.round !== round) this.info.onRound((round = e.round))
       if (e.kind === 'land') {
-        play('melt')
+        play(land === 'kiep' ? 'thunder' : land === 'dam' ? 'poison' : 'hit-hoa')
         for (const h of e.hits) {
           const u = this.units.get(h.target)!
           if (h.status) { this.fx(u, 'poison', 0.7); this.float(u, h.status === 'warded' ? 'Kháng độc' : 'Trúng độc', h.status === 'warded' ? '#b8f09a' : '#c9a0ff', 24) }
@@ -855,14 +914,14 @@ export class BattleScene extends Phaser.Scene {
       // Vừa bị đánh lùi thì đứng vững đã rồi mới tới lượt mình.
       await src.steady
       if (e.kind === 'charge') {
-        play('guard')
+        play('charge')
         this.float(src, 'Vận chiêu!', '#ffb35c', 34)
         this.fx(src, 'charge', 1.3)
         await this.tween({ targets: src.img, alpha: 0.6, duration: 130, yoyo: true, repeat: 2 })
         continue
       }
       if (e.kind === 'rage') {
-        play('boom')
+        play('rage')
         this.float(src, 'Nổi giận!', '#ff7a5c', 36)
         this.fx(src, 'rage', 1.4)
         await this.tween({ targets: src.img, x: src.x + 6, duration: 80, yoyo: true, repeat: 4 })
@@ -870,7 +929,7 @@ export class BattleScene extends Phaser.Scene {
       }
       if (e.kind === 'poison') {
         const [h] = e.hits
-        play('melt')
+        play('poison')
         this.fx(src, 'poison', 0.8)
         this.float(src, `Độc ${h.amount}`, '#c9a0ff', 28)
         this.drop(src, h.hp, -dir)
@@ -887,10 +946,16 @@ export class BattleScene extends Phaser.Scene {
       if (e.title || e.kind !== 'attack') this.float(src, e.title ? `${e.title}!` : e.kind === 'brace' ? 'Thủ thế!' : e.kind === 'guard' ? 'Khiêu khích!' : e.kind === 'burst' ? 'Bộc phát!' : e.kind === 'heal' ? 'Hồi xuân!' : 'Tuyệt kỹ!', '#ffe08a', 28)
       src.img.setDepth(1500)
       if (e.kind !== 'brace') this.pose(src, e.kind === 'attack' ? 'strike' : 'skill')
-      const prey = e.hits.filter(h => h.type === 'damage').map(h => this.units.get(h.target)!), heavy = e.kind !== 'attack'
+      const prey = e.hits.filter(h => h.type === 'damage').map(h => this.units.get(h.target)!), heavy = e.kind !== 'attack', move = moveOf(e, src.role)
+      // Tiếng xuất chiêu kêu ngay lúc ra tay, tiếng ngũ hành để dành lúc trúng.
+      play(move ?? (e.kind === 'burst' ? 'boom' : 'guard'))
+      if (move === 'phap-tuyet') this.floor(src, 'array', 2.3, 0.42, 420)
+      if (move === 'y-tuyet') this.floor(src, 'lotus', 1.9, 1, 520)
+      if (move === 'the-tuyet') this.fx(src, 'bell', 1.35, false, 0.5, 620).setAlpha(0.75)
+      if (move === 'kiem-tuyet') prey.forEach(u => this.skySword(u))
       if (foe && (src.far || e.kind === 'burst')) {
         await this.dash(src, src.x + dir * 40, src.y, 90, 'Quad.easeOut')
-        if (e.kind !== 'burst') await Promise.all(prey.map(u => this.bolt(src, u, dir)))
+        if (e.kind !== 'burst') await Promise.all(prey.map(u => move === 'phap-tuyet' ? this.rain(src, u, dir) : move === 'phap-phu' ? this.beam(src, u, dir) : move === 'y-phu' ? this.needles(src, u, dir) : this.bolt(src, u, dir)))
       } else if (foe) {
         // Áp sát người gần nhất; đánh nhiều người thì đứng ngang giữa họ.
         const reach = Math.min(...prey.map(u => dir * u.x - (src.tall + u.tall) * 0.3))
@@ -898,10 +963,12 @@ export class BattleScene extends Phaser.Scene {
       }
       else await this.tween({ targets: src.img, y: src.y - 22, duration: 110, yoyo: true })
       if (e.kind === 'brace') this.fx(src, 'guard', 1)
-      play(e.kind === 'burst' ? 'boom' : e.kind === 'brace' ? 'guard' : e.kind)
+      if (prey.length) play(`hit-${src.element}`)
+      if (move === 'kiem-phu') this.sweep(prey, dir)
+      if (move === 'the-thuong' || move === 'the-phu') for (const u of prey) this.floor(u, 'quake', move === 'the-phu' ? 1.6 : 1, 1, 260)
       for (const h of e.hits) {
         const u = this.units.get(h.target)!
-        if (h.type === 'cover') { this.fx(u, 'guard', 0.7); this.float(u, `Đỡ ${h.amount}`, '#ffe0a8', 28) }
+        if (h.type === 'cover') { play('cover'); this.fx(u, 'guard', 0.7); this.float(u, `Đỡ ${h.amount}`, '#ffe0a8', 28) }
         else if (h.type === 'reflect') { play('reflect'); this.fx(u, 'reflect', 0.9, h.target < 5); this.float(u, `Phản ${h.amount}`, '#d9b8ff', 28) }
         else if (h.type === 'damage') {
           if (e.kind === 'burst') this.fx(u, 'burst', 1.3)
@@ -909,6 +976,8 @@ export class BattleScene extends Phaser.Scene {
             const cut = this.fx(u, heavy ? 'slash-big' : 'slash', heavy ? 1.4 : 1, dir < 0, 0.45, 280)
             if (!calm) this.tweens.add({ targets: cut, angle: { from: -55 * dir, to: 0 }, duration: 110, ease: 'Quad.easeOut' })
           }
+          this.fx(u, `hit-${src.element}`, heavy ? 1.15 : 0.8, dir < 0, 0.45, 420)
+          if (h.adv > 0) play('crit')
           this.flash(u, src, dir, heavy)
           this.float(u, `${h.adv > 0 ? 'Khắc! ' : ''}${h.amount}`, h.adv > 0 ? '#ff9a4d' : h.adv < 0 ? '#c9c4ba' : '#ffffff', h.adv > 0 ? 36 : 30)
           if (h.status === 'poisoned') this.fx(u, 'poison', 0.6, false, 0.9)
@@ -916,6 +985,7 @@ export class BattleScene extends Phaser.Scene {
           this.struck(u, dir, heavy)
         } else {
           this.fx(u, e.kind === 'guard' ? 'taunt' : 'heal', 1)
+          if (h.amount) this.motes(u)
           if (h.amount) this.float(u, `${h.status ? 'Giải độc ' : ''}+${h.amount}`, '#b8f09a', 30)
         }
         this.drop(u, h.hp, dir)

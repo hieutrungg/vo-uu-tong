@@ -24,6 +24,8 @@ export const GRIDS = {
   effects: { cols: 3, size: 384, names: ['slash', 'slash-big', 'heal', 'guard', 'stun', 'reflect'].map(n => `fx-${n}`) },
   tactics: { cols: 4, size: 128, names: ['form-truongxa', 'form-quygiap', 'form-tamtai', 'form-nguhanh', 'trick-leap', 'trick-poison', 'trick-shell', 'trick-charge'] },
   effects2: { cols: 3, size: 384, names: ['poison', 'taunt', 'charge', 'burst', 'rage', 'thunder'].map(n => `fx-${n}`) },
+  effects3: { cols: 3, size: 384, names: ['hit-kim', 'hit-moc', 'hit-thuy', 'hit-hoa', 'hit-tho', 'array'].map(n => `fx-${n}`) },
+  effects4: { cols: 3, size: 384, names: ['sword', 'sweep', 'needles', 'lotus', 'quake', 'bell'].map(n => `fx-${n}`) },
   bonds: { cols: 4, size: 128, names: ['friend', 'rival', 'partner', 'judge', 'transfer', 'good', 'evil', 'ascend'].map(n => `bond-${n}`) },
   doors: { cols: 3, size: 192, names: ['ruong', 'coquan', 'suoi'].map(n => `door-${n}`) },
   lands: { cols: 5, size: 128, names: ['rung', 'suoi', 'lua', 'hang', 'kiem', 'dam', 'cong', 'dem', 'kiep', 'thap'].map(n => `land-${n}`) },
