@@ -53,7 +53,10 @@ export interface Disciple {
   mood: number
   /** Số Luyện Thể Đan đã uống */
   body: number
+  /** Đạo đã chọn khi lên Đại Thừa; đi theo cảnh giới nên truyền công thì sang người nhận */
+  dao: DaoId | null
 }
+export type DaoId = 'cong' | 'thu' | 'tam'
 export interface Artifact { id: number; kind: ArtifactKind; rarity: number; plus: number }
 export interface Weapon { id: number; kind: WeaponKind; rarity: number; plus: number }
 export type Gear = Artifact | Weapon
@@ -199,9 +202,11 @@ export const REALMS = [
   'Kết Đan sơ kỳ', 'Kết Đan trung kỳ', 'Kết Đan hậu kỳ',
   'Nguyên Anh sơ kỳ', 'Nguyên Anh trung kỳ', 'Nguyên Anh hậu kỳ',
   'Hóa Thần sơ kỳ', 'Hóa Thần trung kỳ', 'Hóa Thần hậu kỳ',
+  'Luyện Hư sơ kỳ', 'Luyện Hư trung kỳ', 'Luyện Hư hậu kỳ',
+  'Đại Thừa sơ kỳ', 'Đại Thừa trung kỳ', 'Đại Thừa hậu kỳ',
 ]
 export const MAX_LEVEL = REALMS.length - 1
-/** Cảnh giới lớn: 0 Phàm Nhân, 1 Luyện Khí, 2 Trúc Cơ, 3 Kết Đan, 4 Nguyên Anh, 5 Hóa Thần. */
+/** Cảnh giới lớn: 0 Phàm Nhân, 1 Luyện Khí, 2 Trúc Cơ, 3 Kết Đan, 4 Nguyên Anh, 5 Hóa Thần, 6 Luyện Hư, 7 Đại Thừa. */
 export const greatRealm = (level: number) => Math.ceil(level / 3)
 export const MAX_BUILDING = 10
 export const PILL_EXP = 30
@@ -351,7 +356,7 @@ export function makeDisciple(s: Pick<State, 'nextId'>, r: Rng, rarity: number, r
     look: { female, hair: Math.floor(r() * 4), hairColor: Math.floor(r() * 6), accessory: Math.floor(r() * 4) },
     role, rarity, element, extra, trait: pick(r, keys(TRAITS)),
     work: { field: stat(), mine: stat(), alchemy: stat() },
-    level: 0, exp: 0, job: null, artifact: null, weapon: null, spirit: null, running: [], arts: {}, quirk: null, mood: 0, body: 0,
+    level: 0, exp: 0, job: null, artifact: null, weapon: null, spirit: null, running: [], arts: {}, quirk: null, mood: 0, body: 0, dao: null,
   }
 }
 
@@ -369,10 +374,14 @@ export function newGame(now: number, r: Rng = Math.random): State {
   return s
 }
 
-export const expNeed = (level: number) => Math.round(60 * 1.9 ** level)
+/** Từ đỉnh Hóa Thần trở đi mỗi cấp đắt hơn hẳn, để hai cảnh giới cuối kéo dài khoảng ba mươi giờ. */
+export const expNeed = (level: number) => Math.round(60 * 1.9 ** Math.min(level, PEAK) * 2.3 ** Math.max(0, level - PEAK))
+/** Tu vi ngộ ra từ chuyện trong ngày, tính theo phần của cấp đang tu. Từ đỉnh Hóa Thần chỉ được LATE phần, vì ở đó gần hết tu vi đến từ tháp và mấy chuyện này. */
+const LATE = 0.25, PEAK = 15
+export const insight = (d: Disciple, share: number) => expNeed(d.level) * share * (d.level < PEAK ? 1 : LATE)
 export const breakCost = (level: number) => Math.round(20 * 1.8 ** level)
-/** Lên đại cảnh giới (Luyện Khí → Trúc Cơ → Kết Đan → Nguyên Anh → Hóa Thần) phải qua thiên kiếp, có thể thất bại. */
-const KIEP: Record<number, number> = { 3: 0.75, 6: 0.6, 9: 0.5, 12: 0.4 }
+/** Lên đại cảnh giới (Luyện Khí → Trúc Cơ → Kết Đan → Nguyên Anh → Hóa Thần → Luyện Hư → Đại Thừa) phải qua thiên kiếp, có thể thất bại. */
+const KIEP: Record<number, number> = { 3: 0.75, 6: 0.6, 9: 0.5, 12: 0.4, 15: 0.35, 18: 0.3 }
 export const isKiep = (d: Disciple) => d.level in KIEP
 /** Cách đỡ sét: guard là mã người hộ pháp, relic là mã pháp bảo hy sinh, elixir là uống Độ Kiếp Đan; không có gì là tự gánh. */
 export type Aid = { guard: number } | { relic: number } | { elixir: true } | null
@@ -392,20 +401,20 @@ export function guardBlock(s: State, d: Disciple, x: Disciple): Result {
   return x.level < d.level ? `Cần tới ${REALMS[d.level]}` : null
 }
 
-export interface Fighter { name: string; role: Role; element: Element; hp: number; atk: number; def: number; spd: number; mods?: Mods; trick?: Trick; /** Ô của tri kỷ và đạo lữ đứng cùng hàng */ friends?: number[]; /** Ô của đạo lữ */ partner?: number; /** Số lần trúng độc còn chặn được nhờ Giải Độc Đan */ ward?: number }
+export interface Fighter { name: string; role: Role; element: Element; hp: number; atk: number; def: number; spd: number; mods?: Mods; trick?: Trick; /** Ô của tri kỷ và đạo lữ đứng cùng hàng */ friends?: number[]; /** Ô của đạo lữ */ partner?: number; /** Số lần trúng độc còn chặn được nhờ Giải Độc Đan */ ward?: number; dao?: DaoId | null }
 export function combatStats(d: Disciple): Fighter {
   const x = totalMods(d)
   const b = ROLES[d.role], m = RARITIES[d.rarity].mult * 1.35 ** d.level, body = 1 + BODY * d.body
   return {
     name: d.name, role: d.role, element: d.element,
     hp: Math.round(b.hp * m * nature(d, 'hp') * body * (1 + x.hp)), atk: Math.round(b.atk * m * nature(d, 'atk') * rootInfo(d).atk * (1 + x.atk)),
-    def: Math.round(b.def * m * nature(d, 'def') * body * (1 + x.def)), spd: b.spd * nature(d, 'spd') * (1 + x.spd), mods: x,
+    def: Math.round(b.def * m * nature(d, 'def') * body * (1 + x.def)), spd: b.spd * nature(d, 'spd') * (1 + x.spd), mods: x, dao: d.dao,
   }
 }
 /** Lực chiến chỉ để tham khảo và tự xếp đội, nên hiệu ứng đặc biệt được quy đổi ước lượng. */
 export function power(f: Fighter): number {
   const m = f.mods
-  const extra = m ? m.stun + m.reflect + m.regen * 5 + (m.skill + m.adv + m.pierce) * 0.3 : 0
+  const extra = m ? m.stun + m.reflect + m.regen * 5 + (m.skill + m.adv + m.pierce) * 0.3 + (f.dao === 'tam' ? 0.15 : 0) : 0
   return Math.round((f.hp + f.atk * 8 + f.def * 6) * (1 + extra))
 }
 
@@ -417,7 +426,7 @@ export const artInfo = (id: ArtId) => [...ARTS, SIDES.chinh.art, SIDES.ma.art].f
 export const artMods = (id: ArtId, tier: number, d: Disciple) => scaleMods(artInfo(id).mods, (1 + 0.25 * (tier - 1)) * (hasRoot(d, artInfo(id).element) ? 1 : 0.5))
 function totalMods(d: Disciple): Mods {
   const sum: Mods = { hp: 0, atk: 0, def: 0, spd: 0, regen: 0, stun: 0, reflect: 0, skill: 0, adv: 0, pierce: 0 }
-  for (const m of [d.artifact && gearMods(d.artifact), d.weapon && gearMods(d.weapon), d.spirit && spiritMods(d.spirit, d), ...d.running.map(id => artMods(id, d.arts[id] ?? 1, d))])
+  for (const m of [d.dao && DAOS[d.dao].mods, d.artifact && gearMods(d.artifact), d.weapon && gearMods(d.weapon), d.spirit && spiritMods(d.spirit, d), ...d.running.map(id => artMods(id, d.arts[id] ?? 1, d))])
     if (m) for (const k of keys(sum)) sum[k] += m[k] ?? 0
   return sum
 }
@@ -820,6 +829,27 @@ export function breakthrough(s: State, id: number, r: Rng = Math.random, aid: Ai
   return { error: null, success: false }
 }
 
+// ---------- Đạo ----------
+export const DAO_LEVEL = 19
+const DAO_COVER = 0.2, DAO_HEAL = 0.06
+/** Lên Đại Thừa được chọn một đạo, không đổi lại. */
+export const DAOS: Record<DaoId, { name: string; desc: string; mods: Partial<Mods> }> = {
+  cong: { name: 'Đạo Công', desc: 'Tuyệt kỹ mạnh hơn 50%.', mods: { skill: 0.5 } },
+  thu: { name: 'Đạo Thủ', desc: `Máu +30%. Đứng tiền tuyến thì đỡ thay đồng đội ${100 * DAO_COVER}% đòn đánh đơn, Thể Tu thì đỡ được 65%.`, mods: { hp: 0.3 } },
+  tam: { name: 'Đạo Tâm', desc: `Mỗi lần ra tuyệt kỹ, cả đội hồi ${100 * DAO_HEAL}% máu.`, mods: {} },
+}
+/** Đã tới Đại Thừa mà chưa chọn đạo. */
+export const needsDao = (d: Disciple) => d.level >= DAO_LEVEL && !d.dao
+export function chooseDao(s: State, id: number, dao: DaoId): Result {
+  const d = find(s, id)
+  if (!d) return 'Không tìm thấy đệ tử'
+  if (d.dao) return `Đã theo ${DAOS[d.dao].name}, không đổi được`
+  if (!needsDao(d)) return `Cần tới ${REALMS[DAO_LEVEL]}`
+  d.dao = dao
+  addLog(s, `${d.name} ngồi nghĩ ba ngày rồi chọn ${DAOS[dao].name}. Hai ngày đầu là ngủ.`, d.id)
+  return null
+}
+
 // ---------- Đan phương ----------
 export const INN_STAGE = 4
 /** WARD quá 1 thì đội toàn Pháp Tu thắng hơn 60% ở ải 8 và 10, Y Tu mất chỗ dùng. */
@@ -867,7 +897,7 @@ export function gamble(s: State, id: number, r: Rng = Math.random): { error: Res
     d.mood = 0
     text = `${d.name} ngủ một giấc, tỉnh dậy thành người khác: ${TRAITS[d.trait].name.toLowerCase()}.`
   } else if (x < 0.75) {
-    gainExp(d, expNeed(d.level) * 0.5)
+    gainExp(d, insight(d, 0.5))
     text = `${d.name} cười ha hả ba tiếng, tu vi tăng vọt. Hỏi cười gì thì không nhớ.`
   } else {
     d.exp /= 2
@@ -996,8 +1026,8 @@ export function transfer(s: State, fromId: number, toId: number): Result {
   if (!from || !to) return 'Không tìm thấy đệ tử'
   const block = transferBlock(s, from, to)
   if (block) return block
-  Object.assign(to, { level: from.level, exp: from.exp })
-  Object.assign(from, { level: 0, exp: 0 })
+  Object.assign(to, { level: from.level, exp: from.exp, dao: from.dao })
+  Object.assign(from, { level: 0, exp: 0, dao: null })
   addLog(s, `${from.name} truyền hết công lực cho ${to.name}, trở về ${REALMS[0]}. Việc đầu tiên là hỏi bữa tối có gì.`, from.id)
   return null
 }
@@ -1111,7 +1141,7 @@ function randomEvent(s: State, r: Rng): LogEntry {
   const others = home.filter(x => x !== d)
   const o = others.length ? companion(s, d, others, r) : d
   if (bondKind(s, d, o) === 'rival') {
-    for (const x of [d, o]) gainExp(x, expNeed(x.level) * 0.04)
+    for (const x of [d, o]) gainExp(x, insight(x, 0.04))
     return addLog(s, pick(r, DUEL_STORIES)(s, d, o), d.id)
   }
   // Ở nhà một mình thì chỉ kể chuyện một người, tức hàm không nhận tham số o.
@@ -1212,8 +1242,8 @@ export function judge(s: State, index: number, option: number): { error: Result;
   if (error) return { error, text: '' }
   const a = find(s, c.a)!, b = find(s, c.b)!, e = choice.effect, gain = stakes(s, e)
   for (const k of keys(gain)) s[k] += gain[k]
-  gainExp(a, expNeed(a.level) * (e.expA ?? 0))
-  gainExp(b, expNeed(b.level) * (e.expB ?? 0))
+  gainExp(a, insight(a, e.expA ?? 0))
+  gainExp(b, insight(b, e.expB ?? 0))
   s.cases.splice(index, 1)
   tally(s, 'judge')
   const text = tell(choice.outcome, a, b)
@@ -1321,6 +1351,8 @@ export function* fight(ours: (Fighter | null)[], theirs: (Fighter | null)[], r: 
   const events: BattleEvent[] = []
   let round = 0
   const over = () => !alive(0).length || !alive(1).length
+  /** Phần đòn đánh đơn mà người này đỡ thay đồng đội. */
+  const covering = (x: Unit) => (x.pos % 5 < 2 ? (x.f.role === 'the' ? COVER : 0) + (x.f.dao === 'thu' ? DAO_COVER : 0) : 0)
 
   while (round < MAX_ROUNDS && !over()) {
     round++
@@ -1394,9 +1426,9 @@ export function* fight(ours: (Fighter | null)[], theirs: (Fighter | null)[], r: 
         const raw = (1.15 * atk * atk) / (atk + t.f.def * Math.max(0, 1 - (mods?.pierce ?? 0)))
         const shell = t.f.trick === 'shell' && u.f.role !== 'phap' ? SHELL : 1
         const full = raw * mult * shell * tide * [0.75, 1, 1.35 + (mods?.adv ?? 0)][adv + 1] * (0.9 + r() * 0.2)
-        const tank = single && t.f.role !== 'the' ? foes.find(x => x.f.role === 'the' && x.pos % 5 < 2 && x.hp > 0) : undefined
+        const tank = single && t.f.role !== 'the' ? foes.filter(x => x !== t && x.hp > 0 && covering(x)).sort((a, b) => covering(b) - covering(a))[0] : undefined
         const friend = single && !tank ? foes.find(x => x.hp > 0 && t.f.friends?.includes(x.pos % 5)) : undefined
-        const saver = tank ?? friend, part = tank ? COVER : friend ? FRIEND_COVER : 0
+        const saver = tank ?? friend, part = tank ? covering(tank) : friend ? FRIEND_COVER : 0
         if (saver) {
           const share = Math.max(1, Math.round(full * part * (tank ? 1 : FRIEND_EASE) * (saver.guard || saver.brace ? 0.5 : 1)))
           saver.hp = Math.max(0, saver.hp - share)
@@ -1421,6 +1453,7 @@ export function* fight(ours: (Fighter | null)[], theirs: (Fighter | null)[], r: 
       const before = mods?.regen && u.hp < u.f.hp ? [heal(u, u.f.hp * mods.regen)] : []
       const emit = (kind: BattleEvent['kind'], hits: Hit[]) => {
         hits.push(...covers)
+        if (skill && u.f.dao === 'tam') hits.push(...allies.filter(a => a.hp > 0 && a.hp < a.f.hp).map(a => heal(a, a.f.hp * DAO_HEAL)))
         const returned = Math.round(recoil)
         if (returned > 0) {
           u.hp = Math.max(0, u.hp - returned)
@@ -1704,7 +1737,7 @@ export const atDoors = (t: Trip) => t.left <= 0 && t.step < t.rooms.length
 const partyOf = (s: State, t: Trip) => t.ids.map(id => find(s, id)!)
 /** Càng nhiều vai khác nhau càng dễ gỡ cơ quan. */
 export const lockChance = (party: Disciple[]) => 0.3 + 0.2 * new Set(party.map(d => d.role)).size
-export const springExp = (realm: number, d: Disciple) => (d.level >= MAX_LEVEL ? 0 : Math.round(expNeed(d.level) * 0.05 * (1 + SECRET_REALMS[realm].tier)))
+export const springExp = (realm: number, d: Disciple) => (d.level >= MAX_LEVEL ? 0 : Math.round(insight(d, 0.05 * (1 + SECRET_REALMS[realm].tier))))
 /** Ba người đi bí cảnh ra trận: người đỡ đòn đứng trước, vẫn hưởng trận pháp và quan hệ như ở nhà. */
 export const tripTeam = (s: State, t: Trip) => lineUp(partyOf(s, t))
 function lineUp(party: Disciple[]): (number | null)[] {
@@ -1763,7 +1796,7 @@ export function tripTale(s: State, trip: Trip): string {
 /** Túi đan dược nhặt được khi không gặp pháp bảo. */
 export const pouch = (s: State) => Math.round(6 * 1.35 ** s.stage)
 /** Tu vi người nhặt được nếu cho giữ đồ. */
-export const keepExp = (d: Disciple) => (d.level >= MAX_LEVEL ? 0 : Math.round(Math.min(expNeed(d.level) * 0.4, expNeed(d.level) - d.exp)))
+export const keepExp = (d: Disciple) => (d.level >= MAX_LEVEL ? 0 : Math.round(Math.min(insight(d, 0.4), expNeed(d.level) - d.exp)))
 /** Đón đoàn về: seize là tịch thu món nhặt được, ngược lại cho người đó giữ. */
 export function welcome(s: State, realm: number, seize: boolean): Result {
   const trip = s.trips.find(t => t.realm === realm)
@@ -1868,6 +1901,8 @@ export function nextGoal(s: State): { text: string; panel: Panel | `arts:${numbe
   const home = s.disciples.filter(d => !isAway(s, d.id)).length
   if (s.team.filter(Boolean).length < Math.min(5, home)) return { text: 'Xếp đủ 5 người vào đội hình', panel: 'battle' }
   if (ready) return { text: `${ready.name} đã sẵn sàng đột phá`, panel: 'disciples' }
+  const seeker = s.disciples.find(needsDao)
+  if (seeker) return { text: `${seeker.name} đang chờ chọn đạo`, panel: 'disciples' }
   const crew = s.team.flatMap(id => find(s, id) ?? []), f = forgeCost(s)
   const idle = crew.find(d => d.running.length < Math.min(artSlots(d), knownArts(s).length)), bare = crew.find(d => !d.artifact), unarmed = crew.find(d => !d.weapon), alone = crew.find(d => !d.spirit), k = summonCost(s)
   const canForge = !s.broken.smith && stored(s) < VAULT_SIZE && s.stone >= f.stone && s.ore >= f.ore
@@ -1967,6 +2002,7 @@ export function parseSave(json: string): State | null {
       d.quirk ??= null
       d.mood ??= 0
       d.body ??= 0
+      d.dao ??= null
     }
     return s
   } catch {

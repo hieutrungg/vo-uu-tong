@@ -24,8 +24,8 @@ export function discipleName({ look, role }: { look: Look; role: Role }): string
 export type Pose = 'walk1' | 'walk2' | 'strike' | 'skill' | 'hurt' | 'sit'
 /** Tranh cử động của đệ tử. Kiểu người chưa được vẽ dáng thì không có, cứ dùng ảnh đứng yên. */
 export const poseName = (d: { look: Look; role: Role }, pose: Pose) => { const name = `${discipleName(d)}-${pose}`; return artUrl(name) ? name : undefined }
-/** Khí tượng sau lưng, có từ Trúc Cơ. */
-export const haloName = (d: Pick<Disciple, 'level'>) => (greatRealm(d.level) >= 2 ? `halo-${greatRealm(d.level)}` : undefined)
+/** Khí tượng sau lưng, có từ Trúc Cơ. shortcut: Luyện Hư và Đại Thừa mượn hình Hóa Thần, bỏ Math.min khi có halo-6 và halo-7. */
+export const haloName = (d: Pick<Disciple, 'level'>) => (greatRealm(d.level) >= 2 ? `halo-${Math.min(5, greatRealm(d.level))}` : undefined)
 /** Chỗ đặt chân trên từng đồ bay, phần chiều cao ảnh tính từ trên. */
 const FOOTHOLD: Record<Role, number> = { kiem: 0.49, the: 0.47, phap: 0.5, y: 0.36 }
 /** Từ Kết Đan mỗi vai bay bằng một món riêng, trước đó cưỡi mây. Kèm chỗ đặt chân. */

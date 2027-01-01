@@ -1,6 +1,6 @@
 // Chiến thư: đội hình đóng gói thành một đoạn mã để gửi cho người chơi khác, không cần máy chủ.
 // Mã đến từ bên ngoài nên decode phải kiểm từng trường; tên người được đưa thẳng vào HTML.
-import { ARTIFACTS, COURTS, ELEMENTS, FORMATIONS, FRIEND, MAX_ART, MAX_BODY, MAX_LEVEL, MAX_PLUS, MAX_SPIRIT, QUIRKS, RARITIES, ROLES, SPIRITS, TRAITS, WEAPONS, addLog, artInfo, artSlots, bondKey, bondKind, newGame, resolve, seated, squad } from './game.ts'
+import { ARTIFACTS, COURTS, DAOS, DAO_LEVEL, ELEMENTS, FORMATIONS, FRIEND, MAX_ART, MAX_BODY, MAX_LEVEL, MAX_PLUS, MAX_SPIRIT, QUIRKS, RARITIES, ROLES, SPIRITS, TRAITS, WEAPONS, addLog, artInfo, artSlots, bondKey, bondKind, newGame, resolve, seated, squad } from './game.ts'
 import type { ArtId, BattleResult, Bout, Disciple, LandId, Result, Rng, State } from './game.ts'
 
 const HEAD = 'VUT1-'
@@ -16,10 +16,10 @@ export function cleanName(text: string): string | null {
 
 export function encode(s: State): string {
   const team = seated(s)
+  /** Phần cuối thiếu được, nên đội chưa có linh sủng, vũ khí, đạo thì mã vẫn y như bản cũ */
+  const tail = (d: Disciple) => { const x = [d.spirit && [d.spirit.kind, d.spirit.rarity, d.spirit.level], d.weapon && [d.weapon.kind, d.weapon.rarity, d.weapon.plus], d.dao]; while (x.length && !x.at(-1)) x.pop(); return x }
   const pack = (d: Disciple | null) => d && [d.name, +d.look.female, d.look.hair, d.look.hairColor, d.look.accessory, d.role, d.rarity, d.element, d.extra, d.trait, d.quirk, d.level, d.body,
-    d.artifact && [d.artifact.kind, d.artifact.rarity, d.artifact.plus], d.running.map(id => [id, d.arts[id] ?? 1]),
-    // Phần cuối thiếu được, nên đội chưa có vũ khí thì mã vẫn y như bản cũ
-    ...(d.spirit || d.weapon ? [d.spirit && [d.spirit.kind, d.spirit.rarity, d.spirit.level]] : []), ...(d.weapon ? [[d.weapon.kind, d.weapon.rarity, d.weapon.plus]] : [])]
+    d.artifact && [d.artifact.kind, d.artifact.rarity, d.artifact.plus], d.running.map(id => [id, d.arts[id] ?? 1]), ...tail(d)]
   const kin = PAIRS.map(([i, j]) => { const a = team[i], b = team[j], k = a && b && bondKind(s, a, b); return k === 'partner' ? 2 : k === 'friend' ? 1 : 0 })
   const bytes = new TextEncoder().encode(JSON.stringify([s.sect, team.map(pack), s.formation, kin, s.ancestors.filter(a => a.boon === 'chienhon').length]))
   return HEAD + btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
@@ -41,18 +41,19 @@ export function decode(code: string): State | null {
     s.sect = named(sect)
     const team = list(seats, 5).map((x, i): Disciple | null => {
       if (x === null) return null
-      const [name, female, hair, hairColor, accessory, role, rarity, element, extra, trait, quirk, level, body, relic, arts, beast, blade] = list(x, 17)
+      const [name, female, hair, hairColor, accessory, role, rarity, element, extra, trait, quirk, level, body, relic, arts, beast, blade, dao] = list(x, 18)
       const d: Disciple = {
         id: i + 1, name: named(name), look: { female: !!int(female, 1), hair: int(hair, 3), hairColor: int(hairColor, 5), accessory: int(accessory, 3) },
         role: key(role, ROLES), rarity: int(rarity, RARITIES.length - 1), element: key(element, ELEMENTS), extra: list(extra, 2).map(e => key(e, ELEMENTS)),
         trait: key(trait, TRAITS), quirk: quirk === null ? null : key(quirk, QUIRKS), level: int(level, MAX_LEVEL), body: int(body, MAX_BODY),
-        work: { field: 0, mine: 0, alchemy: 0 }, exp: 0, job: null, mood: 0, artifact: null, weapon: null, spirit: null, running: [], arts: {},
+        work: { field: 0, mine: 0, alchemy: 0 }, exp: 0, job: null, mood: 0, artifact: null, weapon: null, spirit: null, running: [], arts: {}, dao: dao === undefined ? null : key(dao, DAOS),
       }
+      check(!d.dao || d.level >= DAO_LEVEL)
       check(new Set([d.element, ...d.extra]).size === 1 + d.extra.length)
       if (relic !== null) { const [kind, r, plus] = list(relic, 3); d.artifact = { id: 0, kind: key(kind, ARTIFACTS), rarity: int(r, RARITIES.length - 1), plus: int(plus, MAX_PLUS) } }
       // Mã của bản chưa có linh sủng thì thiếu phần này
       if (beast != null) { const [kind, r, level] = list(beast, 3); d.spirit = { id: 0, kind: key(kind, SPIRITS), rarity: int(r, RARITIES.length - 1), level: int(level, MAX_SPIRIT, 1) } }
-      if (blade !== undefined) { const [kind, r, plus] = list(blade, 3); d.weapon = { id: 0, kind: key(kind, WEAPONS), rarity: int(r, RARITIES.length - 1), plus: int(plus, MAX_PLUS) }; check(WEAPONS[d.weapon.kind].role === d.role) }
+      if (blade != null) { const [kind, r, plus] = list(blade, 3); d.weapon = { id: 0, kind: key(kind, WEAPONS), rarity: int(r, RARITIES.length - 1), plus: int(plus, MAX_PLUS) }; check(WEAPONS[d.weapon.kind].role === d.role) }
       for (const a of list(arts, artSlots(d))) {
         const [id, tier] = list(a, 2)
         check(typeof id === 'string' && artInfo(id as ArtId) && !d.running.includes(id as ArtId))
@@ -82,7 +83,7 @@ export function decode(code: string): State | null {
 /** Nhận chiến thư; trả về lỗi nếu mã hỏng. */
 export function addDuel(s: State, code: string): Result {
   const guest = decode(code)
-  if (!guest) return 'Mã này bị thiếu hoặc sai, hãy chép lại cả đoạn'
+  if (!guest) return 'Mã này bị thiếu hoặc sai, hãy chép lại cả đoạn. Nếu vẫn vậy thì có thể người gửi đang chơi bản mới hơn'
   const clean = encode(guest)
   if (s.duels.some(d => d.code === clean)) return 'Đã nhận chiến thư này rồi'
   if (s.duels.length >= MAX_DUELS) return `Chỉ giữ được ${MAX_DUELS} chiến thư, hãy bỏ bớt`

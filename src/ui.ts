@@ -183,7 +183,7 @@ export function createUi(host: Host) {
   }
   function effectText(s: State, e: Effect, a: Disciple, b: Disciple) {
     const w = g.stakes(s, e), out: string[] = (['stone', 'ore', 'herb', 'pill'] as const).filter(k => w[k]).map(k => `<span>${icon(k)}${signed(w[k])}</span>`)
-    for (const [d, exp] of [[a, e.expA], [b, e.expB]] as const) if (exp) out.push(`<span>${d.name} ${d.level >= g.MAX_LEVEL ? 'đã tới đỉnh cảnh giới' : `+${num(g.expNeed(d.level) * exp)} tu vi`}</span>`)
+    for (const [d, exp] of [[a, e.expA], [b, e.expB]] as const) if (exp) out.push(`<span>${d.name} ${d.level >= g.MAX_LEVEL ? 'đã tới đỉnh cảnh giới' : `+${num(g.insight(d, exp))} tu vi`}</span>`)
     if (e.marry) out.push('<span class="good">Kết thành đạo lữ</span>')
     if (e.bond) out.push(`<span class="${e.bond > 0 ? 'good' : 'hot'}">Hảo cảm ${signed(e.bond)}</span>`)
     for (const [d, m] of [[a, e.moodA], [b, e.moodB]] as const) if (m) out.push(`<span>${d.name} ${m > 0 ? 'được bênh' : 'bị phạt'}</span>`)
@@ -258,7 +258,7 @@ export function createUi(host: Host) {
     },
 
     disciples: s => [`Đệ tử ${s.disciples.length}/${g.capacity(s)}`, `<div class="grid">${[...s.disciples].sort((a, b) => power(b) - power(a)).map(d =>
-      `<button type="button" class="card" data-act="open|disciple:${d.id}">${portrait(d)}<b>${d.name}</b><small>${g.ROLES[d.role].name} ${rootTags(d)}</small><small>${g.REALMS[d.level]}</small>${expBar(d)}<small>${g.canBreak(d) ? '<strong class="hot">Có thể đột phá</strong>' : jobLabel(s, d)}</small></button>`).join('')}</div>`],
+      `<button type="button" class="card" data-act="open|disciple:${d.id}">${portrait(d)}<b>${d.name}</b><small>${g.ROLES[d.role].name} ${rootTags(d)}</small><small>${g.REALMS[d.level]}</small>${expBar(d)}<small>${g.canBreak(d) ? '<strong class="hot">Có thể đột phá</strong>' : g.needsDao(d) ? '<strong class="hot">Chờ chọn đạo</strong>' : jobLabel(s, d)}</small></button>`).join('')}</div>`],
 
     disciple(s, arg) {
       const d = g.find(s, +arg)
@@ -269,6 +269,7 @@ export function createUi(host: Host) {
         <dl class="stats"><div><dt>Lực chiến</dt><dd>${num(power(d))}</dd></div><div><dt>Máu</dt><dd>${num(c.hp)}</dd></div><div><dt>Công</dt><dd>${num(c.atk)}</dd></div><div><dt>Thủ</dt><dd>${num(c.def)}</dd></div><div><dt>Tốc</dt><dd>${Math.round(c.spd)}</dd></div></dl>
         <h3>${g.REALMS[d.level]}</h3>${expBar(d)}<p class="muted">${top ? 'Đã tới đỉnh cảnh giới.' : `Tu vi ${num(d.exp)}/${num(g.expNeed(d.level))}, +${rate(g.learnRate(s, d))}/s. Mỗi đan dược +${g.PILL_EXP}.`}</p>
         ${top ? '' : `<div class="row wrap">${button(`pill|${d.id}|1`, `${icon('pill')}Dùng 1`)}${button(`pill|${d.id}|10`, `${icon('pill')}Dùng 10`)}${button(g.isKiep(d) && g.canBreak(d) ? `open|kiep:${d.id}` : `break|${d.id}`, `${g.isKiep(d) ? 'Độ thiên kiếp' : 'Đột phá'} ${cost({ stone: g.breakCost(d.level) })}`, 'main')}</div>`}
+        ${d.dao ? `<p><b>${g.DAOS[d.dao].name}:</b> ${g.DAOS[d.dao].desc}</p>` : g.needsDao(d) ? `<h3>Chọn đạo</h3><p class="muted">Chỉ chọn một lần, không đổi lại được.</p>${(Object.keys(g.DAOS) as g.DaoId[]).map(id => { const act = `dao|${d.id}|${id}`; return `<button type="button" class="verdict" data-act="${act}"><b class="${armed === act ? 'hot' : ''}">${armed === act ? 'Bấm lần nữa để chọn ' : ''}${g.DAOS[id].name}</b><span>${g.DAOS[id].desc}</span></button>` }).join('')}` : ''}
         <div class="row between"><span class="muted">Chuyển cảnh giới giữa hai người.</span>${button(`open|truyen:${d.id}`, 'Truyền công')}</div>
         <h3>Vũ khí, pháp bảo, linh sủng và công pháp</h3><ul class="rows">
           <li class="row">${d.weapon ? `${relicFace(d.weapon)}<span class="grow">${relicName(d.weapon)}<small>${modText(g.gearMods(d.weapon))}</small></span>` : '<span class="grow muted">Chưa có vũ khí.</span>'}${button(`open|weapon:${d.id}`, d.weapon ? 'Đổi' : 'Sắm')}</li>
@@ -354,10 +355,10 @@ export function createUi(host: Host) {
       if (!d) return views.disciples(s, '', '')
       const row = (x: Disciple) => {
         const give = d.level > x.level, [from, to] = give ? [d, x] : [x, d], block = g.transferBlock(s, from, to), act = `transfer|${from.id}|${to.id}`
-        const after = power({ ...to, level: from.level, exp: from.exp })
+        const after = power({ ...to, level: from.level, exp: from.exp, dao: from.dao })
         return `<li class="row">${portrait(x)}<span class="grow"><b>${x.name}</b> <small class="t${x.rarity} inline">${g.RARITIES[x.rarity].name}</small><small>${g.ROLES[x.role].name} · ${g.REALMS[x.level]}</small>${block ? `<small class="muted">${x.level === d.level ? 'Cùng cảnh giới' : block}</small>` : `<small>Lực chiến ${to.name}: ${num(power(to))} → <b class="good">${num(after)}</b></small>`}</span>${block ? '' : button(act, armed === act ? 'Bấm lần nữa để xác nhận' : give ? 'Truyền cho' : 'Nhận từ', armed === act ? 'danger' : 'main')}</li>`
       }
-      return [`Truyền công: ${d.name}`, `<div class="row top"><img class="bond" src="${artUrl('bond-transfer')}" alt=""><p class="grow">Người truyền trao hết cảnh giới và tu vi rồi về <b>Phàm Nhân</b>. Tu vi cũ của người nhận mất đi. Pháp bảo, công pháp và luyện thể ai giữ của người nấy.</p></div>
+      return [`Truyền công: ${d.name}`, `<div class="row top"><img class="bond" src="${artUrl('bond-transfer')}" alt=""><p class="grow">Người truyền trao hết cảnh giới, tu vi và đạo đã chọn rồi về <b>Phàm Nhân</b>. Tu vi và đạo cũ của người nhận mất đi. Pháp bảo, công pháp và luyện thể ai giữ của người nấy.</p></div>
         <p>${d.name} đang ở <b>${g.REALMS[d.level]}</b>.</p><ul class="rows">${s.disciples.filter(x => x !== d).sort((a, b) => +!!(a.level === d.level) - +!!(b.level === d.level) || b.rarity - a.rarity || b.level - a.level).map(row).join('') || '<li class="muted">Tông môn chưa có ai khác.</li>'}</ul>
         <div class="foot">${button(`open|disciple:${d.id}`, `Về ${d.name}`)}</div>`]
     },
@@ -713,7 +714,7 @@ export function createUi(host: Host) {
       if (ok) say(ok, pic, (note && `<small>${note}</small>`) + ledger(had, stock(s)))
       host.changed()
     }
-    if (['dismiss', 'reset', 'melt', 'free', 'transfer', 'ascend', 'forget'].includes(name) && armed !== act) { armed = act; render(); return }
+    if (['dismiss', 'reset', 'melt', 'free', 'transfer', 'ascend', 'forget', 'dao'].includes(name) && armed !== act) { armed = act; render(); return }
     armed = ''
     // Còn thiếu gì thì chỉ đường đi kiếm, thay vì chỉ báo là không được
     if (helpFor(s, act)?.ok === false) { play('no'); hush(); wish = act; from = route; open('lack'); return }
@@ -741,6 +742,7 @@ export function createUi(host: Host) {
         return
       }
       case 'transfer': { const e = g.transfer(s, +a, +b); attempt(e, 'Truyền công xong, tóc bạc thêm vài sợi', 'rise'); if (!e) { open(`disciple:${b}`); return } break }
+      case 'dao': attempt(g.chooseDao(s, +a, b as g.DaoId), d && `${d.name} theo ${g.DAOS[b as g.DaoId].name}`, 'rise', d && haloed(d), g.DAOS[b as g.DaoId].desc); break
       case 'invite': attempt(g.invite(s), 'Ba người có tiên duyên đã tới', 'invite', bigPic('icon-recruit'), 'Xem kỹ rồi chọn một người để thu nhận.'); break
       case 'accept': { const x = s.candidates.find(c => c.id === +a); attempt(g.accept(s, +a), `${x?.name} đã vào tông môn`, 'invite', x && portrait(x), `Thêm một miệng ăn, à nhầm, một nhân tài. Chỗ ở ${s.disciples.length}/${g.capacity(s)}.`); break }
       case 'dismiss': attempt(g.dismiss(s, +a), d && `${d.name} đã xuống núi`); open('disciples'); return

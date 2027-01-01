@@ -1184,7 +1184,71 @@ test('công sơn: cử người giữ thì tới giờ tự đánh, thắng có 
   assert.ok(g.post(s, a.id) && g.postBest(s))
 })
 
-test('mười sáu cấp chia vào sáu cảnh giới lớn, đúng theo tên', () => {
-  const names = ['Phàm Nhân', 'Luyện Khí', 'Trúc Cơ', 'Kết Đan', 'Nguyên Anh', 'Hóa Thần']
+test('hai mươi hai cấp chia vào tám cảnh giới lớn, đúng theo tên', () => {
+  const names = ['Phàm Nhân', 'Luyện Khí', 'Trúc Cơ', 'Kết Đan', 'Nguyên Anh', 'Hóa Thần', 'Luyện Hư', 'Đại Thừa']
   g.REALMS.forEach((realm, level) => assert.ok(realm.startsWith(names[g.greatRealm(level)]), realm))
+})
+
+test('Luyện Hư: bản lưu cũ đã chạm đỉnh thì tu tiếp được, tu vi các cấp cũ không đổi', () => {
+  const s = sect(61), [d] = s.disciples, r = () => 0
+  Object.assign(d, { level: 15, exp: 0 })
+  const raw = JSON.parse(JSON.stringify(s))
+  for (const x of raw.disciples) delete x.dao
+  const old = g.parseSave(JSON.stringify(raw))!, x = old.disciples[0]
+  assert.deepEqual([x.level, x.exp, x.dao], [15, 0, null])
+  old.pill = 5
+  assert.equal(g.usePills(old, x.id, 5), null)
+  assert.equal(x.exp, 5 * g.PILL_EXP)
+  x.exp = g.expNeed(15)
+  old.stone = g.breakCost(15)
+  assert.ok(g.isKiep(x) && g.breakthrough(old, x.id, r).success)
+  assert.equal(g.REALMS[x.level], 'Luyện Hư sơ kỳ')
+  for (let l = 0; l < 15; l++) assert.equal(g.expNeed(l), Math.round(60 * 1.9 ** l))
+  assert.equal(g.insight({ ...x, level: 14 }, 0.4), g.expNeed(14) * 0.4)
+  assert.ok(g.insight(x, 0.4) < g.expNeed(16) * 0.4 / 2)
+})
+test('đạo: tới Đại Thừa mới chọn, chọn một lần, truyền công thì đi theo cảnh giới', () => {
+  const s = sect(62), [a, b] = s.disciples
+  a.level = g.DAO_LEVEL - 1
+  assert.ok(g.chooseDao(s, a.id, 'cong') && !a.dao)
+  a.level = g.DAO_LEVEL
+  s.disciples.forEach(d => { if (!d.job) d.job = 'mine' })
+  assert.match(g.nextGoal(s).text, /chọn đạo/)
+  assert.equal(g.chooseDao(s, a.id, 'thu'), null)
+  assert.ok(g.chooseDao(s, a.id, 'cong'))
+  assert.equal(a.dao, 'thu')
+  assert.equal(g.transfer(s, a.id, b.id), null)
+  assert.deepEqual([a.level, a.dao, b.level, b.dao], [0, null, g.DAO_LEVEL, 'thu'])
+})
+test('đạo trong trận: Thủ đỡ thay ở tiền tuyến, Tâm hồi cả đội khi ra tuyệt kỹ, Công chỉ mạnh tuyệt kỹ', () => {
+  const fox = fighter('kiem', { trick: 'leap', spd: 1, atk: 500 })
+  const cover = (role: g.Role, dao: g.DaoId | null, front = true) => {
+    const x = fighter(role, { dao, atk: 1, hp: 9000 }), y = fighter('y', { atk: 1, hp: 9000 })
+    const hits = g.battle(front ? [x, null, y, null, null] : [null, null, y, x, null], [fox], seeded(1)).events.find(e => e.source === 5)!.hits
+    const got = hits.find(h => h.type === 'cover')?.amount ?? 0
+    return Math.round(100 * got / (got + hits.find(h => h.type === 'damage')!.amount))
+  }
+  assert.deepEqual([cover('the', null), cover('the', 'thu'), cover('kiem', 'thu'), cover('kiem', null), cover('kiem', 'thu', false)], [45, 65, 20, 0, 0])
+  const heals = (dao: g.DaoId | null) => g.battle([fighter('kiem', { dao }), fighter('kiem')], [fighter('kiem', { hp: 9000 })], seeded(2)).events.filter(e => e.source === 0 && e.hits.some(h => h.type === 'heal')).map(e => e.kind)
+  assert.equal(heals(null).length, 0)
+  assert.ok(heals('tam').length > 0 && heals('tam').every(k => k === 'skill'))
+  const s = sect(63), d = s.disciples[1], base = g.combatStats(d), sharp = g.combatStats({ ...d, dao: 'cong' })
+  assert.deepEqual([sharp.atk, sharp.hp, Math.round(100 * (sharp.mods!.skill - base.mods!.skill))], [base.atk, base.hp, 50])
+})
+test('chiến thư mang theo đạo; đội chưa có đạo thì mã y như bản cũ, đạo sai cấp thì từ chối', () => {
+  const s = sect(64), [a, b] = s.disciples, plain = encode(s)
+  const data = (code: string) => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(code.slice(5).replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0))))
+  const pack = (x: unknown) => `VUT1-${btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(x))))}`
+  assert.ok(data(plain)[1].every((x: unknown[]) => x.length === 15))
+  Object.assign(a, { level: 20, dao: 'tam' })
+  Object.assign(b, { level: 19, dao: 'cong', weapon: { id: 9, kind: g.weaponOf(b.role), rarity: 1, plus: 0 } })
+  const code = encode(s), guest = decode(code)!
+  assert.deepEqual([guest.disciples[0].dao, guest.disciples[1].dao, guest.disciples[1].weapon?.rarity, guest.disciples[2].dao], ['tam', 'cong', 1, null])
+  assert.deepEqual(g.squad(guest), g.squad(s))
+  assert.equal(encode(guest), code)
+  for (const f of [(x: any) => { x[1][0][11] = 18 }, (x: any) => { x[1][0][17] = 'toString' }, (x: any) => { x[1][0][11] = 22 }]) { const x = data(code); f(x); assert.equal(decode(pack(x)), null) }
+})
+test('cân bằng: sau phần ba vẫn còn cảnh giới để tu, chưa chạm đỉnh trong 16 giờ', () => {
+  const top = Math.max(...play(2, 16, 99).s.disciples.map(d => d.level))
+  assert.ok(top > 16 && top < g.MAX_LEVEL, `cao nhất cấp ${top}`)
 })
