@@ -234,6 +234,8 @@ export function createUi(host: Host) {
   const starText = (mask: number) => `${stars.filter(k => mask >> k & 1).length} trên 3 sao`
   /** Ải đang xem: theo đường dẫn, không thì ải kế tiếp. */
   const stageAt = (s: State, arg: string) => Math.min(arg === '' ? s.stage : +arg, s.stage, g.STAGES.length - 1)
+  /** Đội hình của bảng đang mở, để sửa từng ô. */
+  const roster = (s: State) => (route === 'meet' ? (s.meet.team = g.meetTeam(s)) : s.team)
   /** Địch của bảng đang mở, để tự xếp đội khắc hệ. */
   function foesOf(s: State): g.Fighter[] {
     const [name, a = ''] = route.split(':'), duel = name === 'duel' ? s.duels[+a] : undefined, guest = duel && decode(duel.code)
@@ -453,10 +455,10 @@ export function createUi(host: Host) {
       const row = g.RIVALS.map((name, i) => `<li class="${i < won ? 'got' : ''}"><i class="star"></i>${name}${i < won ? ' <small>đã thắng</small>' : i === won ? ' <small>đang chờ trên sân</small>' : ''}</li>`).join('')
       const top = `<p class="muted">Mỗi tuần một kỳ, thứ Hai đổi luật và đổi sân. Thua thì đấu lại, không mất gì.${cups ? ` Đã vô địch <b>${cups} kỳ</b>.` : ''}</p><p class="land row"><span><b>Luật tuần này, ${rule.name}:</b> ${rule.desc}</span></p>${landBox(g.meetLand(week))}<ul class="goals">${row}</ul>`
       if (won >= g.MEET_ROUNDS) { const next = g.meetRule(week + 1); return ['Xuất chiến', `${head('Vô địch tuần này')}${top}<p>Cúp đã mang về. Kỳ sau đấu theo luật <b>${next.name}</b>: ${next.desc}</p>`] }
-      const foes = g.meetEnemies(s), w = g.meetReward(s, won), block = g.meetBlock(rule, g.seated(s).flatMap(d => d ?? []))
+      const foes = g.meetEnemies(s), w = g.meetReward(s, won), side = { ...s, team: g.meetTeam(s) }, block = g.meetBlock(rule, g.seated(side).flatMap(d => d ?? []))
       return ['Xuất chiến', `${head(`Vòng ${won + 1}/${g.MEET_ROUNDS}: ${g.RIVALS[won]}`)}${top}${foesBox(foes)}
         <p>${foesPower(foes)} · Thưởng ${cost(w)} ${icon('pill')}${num(w.pill)} và ${num(w.exp)} tu vi mỗi người${w.rarity === null ? '' : `, ba nguyên liệu và một pháp bảo <b class="t${w.rarity}">${g.RARITIES[w.rarity].name}</b>`}</p>
-        ${block ? `<p class="hot">${block}. Bấm Tự xếp đội để xếp đúng luật.</p>` : ''}${lineup(s, 'fight|meet', foes)}`]
+        ${block ? `<p class="hot">${block}. Bấm Tự xếp đội để xếp đúng luật.</p>` : ''}<p class="muted">Đội này chỉ đấu Đại Hội, đội vượt ải vẫn giữ nguyên.</p>${lineup(side, 'fight|meet', foes)}`]
     },
 
     siege(s) {
@@ -648,9 +650,9 @@ export function createUi(host: Host) {
       <div class="foot">${button('reset', armed === 'reset' ? 'Bấm lần nữa để xóa hết và chơi lại' : 'Chơi lại từ đầu', 'danger')}</div>`],
 
     met(s, arg, i) {
-      if (arg !== 'win') return views.result(s, 'meet', i)
+      if (arg !== 'win') return views.result({ ...s, team: g.meetTeam(s) }, 'meet', i)
       const last = +i === g.MEET_ROUNDS - 1, w = g.meetReward(s, +i)
-      return [last ? 'Vô địch!' : 'Thắng vòng này!', `${afterBattle(s, 'bg-daihoi', true)}<p>${last ? `Vô địch Đại Hội lần thứ ${s.meet.cups}. Cúp to quá, không lọt cửa Đại Điện.` : `Đã thắng ${g.RIVALS[+i]}.`}</p><p class="prize">${cost(w)} ${icon('pill')}${num(w.pill)} <span>+${num(w.exp)} tu vi mỗi người</span></p>${w.rarity === null ? '' : `<p>Nhận ba nguyên liệu và một pháp bảo <b class="t${w.rarity}">${g.RARITIES[w.rarity].name}</b>, đã cất vào bảo khố.</p>`}<div class="foot">${button('close', 'Về tông môn')}${button('open|meet', last ? 'Xem bảng đấu' : 'Vòng tiếp', 'main')}</div>`]
+      return [last ? 'Vô địch!' : 'Thắng vòng này!', `${afterBattle(s, 'bg-daihoi', true, g.meetTeam(s))}<p>${last ? `Vô địch Đại Hội lần thứ ${s.meet.cups}. Cúp to quá, không lọt cửa Đại Điện.` : `Đã thắng ${g.RIVALS[+i]}.`}</p><p class="prize">${cost(w)} ${icon('pill')}${num(w.pill)} <span>+${num(w.exp)} tu vi mỗi người</span></p>${w.rarity === null ? '' : `<p>Nhận ba nguyên liệu và một pháp bảo <b class="t${w.rarity}">${g.RARITIES[w.rarity].name}</b>, đã cất vào bảo khố.</p>`}<div class="foot">${button('close', 'Về tông môn')}${button('open|meet', last ? 'Xem bảng đấu' : 'Vòng tiếp', 'main')}</div>`]
     },
 
     climb(s, arg, i) {
@@ -813,15 +815,15 @@ export function createUi(host: Host) {
         if (!done.error) { wish = ''; verdict = { text: done.text, faces }; open('verdict'); return }
         break
       }
-      case 'auto': s.team = g.autoTeam(s, foesOf(s), route === 'meet' ? g.meetRule(s.meet.week).join : undefined); host.changed(); break
+      case 'auto': if (route === 'meet') s.meet.team = null; else s.team = g.autoTeam(s, foesOf(s)); host.changed(); break
       case 'formation': attempt(g.setFormation(s, s.formation === a ? null : a as g.FormationId)); break
       case 'slot': {
         // Bấm lại ô đang chọn để cho người đó nghỉ
-        if (slot === +a && s.team[slot] !== null) { s.team[slot] = null; host.changed() }
+        if (slot === +a && roster(s)[slot] !== null) { roster(s)[slot] = null; host.changed() }
         slot = +a
         break
       }
-      case 'seat': s.team[slot] = +a; slot = (slot + 1) % 5; host.changed(); break
+      case 'seat': roster(s)[slot] = +a; slot = (slot + 1) % 5; host.changed(); break
       case 'fight': { const e = host.fight(a); if (e) { play('no'); say(e) } return }
       case 'party': party = []; open(`party:${a}`); return
       case 'post': attempt(g.post(s, +a)); break

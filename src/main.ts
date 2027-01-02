@@ -8,7 +8,7 @@ import { initAudio, music, play } from './audio.ts'
 import { battlefield, shore, towerField } from './art.ts'
 import { askCommand } from './command.ts'
 import { playComic } from './comic.ts'
-import { ASCENSION, CORE, ENDING, FINALE, LANDS, PART2, PART3, HELL_ENDING, SEA_ENDING, SECRET_REALMS, STAGES, ascend, chapterOf, doorBout, dueEnding, enterDoor, fight, find, newGame, parseSave, seated, siegeBout, siegeTeam, stageBout, tick, meetBout, towerBout, tripTeam } from './game.ts'
+import { ASCENSION, CORE, ENDING, FINALE, LANDS, PART2, PART3, HELL_ENDING, SEA_ENDING, SECRET_REALMS, STAGES, ascend, chapterOf, doorBout, dueEnding, enterDoor, fight, find, newGame, parseSave, seated, siegeBout, siegeTeam, stageBout, tick, meetBout, meetTeam, towerBout, tripTeam } from './game.ts'
 import type { BattleResult, BoonId, Bout, Command, Disciple, Enemy, Result, State } from './game.ts'
 import { duelBout } from './duel.ts'
 import { BattleScene, SectScene } from './scenes.ts'
@@ -134,7 +134,7 @@ function startTower(): Result {
 function startMeet(): Result {
   const bout = meetBout(state)
   if (typeof bout === 'string') return bout
-  show({ bout, team: [...state.team], field: 'bg-daihoi', onDone: f => ui.showFought(`met:${f.result!.win ? 'win' : 'lose'}:${f.index}`, f) })
+  show({ bout, team: meetTeam(state), field: 'bg-daihoi', onDone: f => ui.showFought(`met:${f.result!.win ? 'win' : 'lose'}:${f.index}`, f) })
   return null
 }
 function startSiege(): Result {

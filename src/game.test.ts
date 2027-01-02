@@ -1315,25 +1315,33 @@ test('đại hội: mỗi tuần một luật, đội phạm luật không vào 
   assert.ok(typeof g.meetBout({ ...s, stage: 2 }, r) === 'string')
   s.stage = 12
   for (let week = 100; week < 110; week++) {
-    s.meet = { week, won: 0, cups: 0 }
-    const rule = g.meetRule(week), team = () => g.seated(s).flatMap(d => d ?? [])
+    s.meet = { week, won: 0, cups: 0, team: null }
+    const rule = g.meetRule(week), team = () => g.seated({ ...s, team: g.meetTeam(s) }).flatMap(d => d ?? [])
     assert.notEqual(rule, g.meetRule(week + 1))
     for (let k = 0; k < g.MEET_ROUNDS; k++) assert.ok(g.meetEnemies(s, k).length >= 3)
-    s.team = g.autoTeam(s, g.meetEnemies(s), rule.join)
     assert.ok(team().length && !g.meetBlock(rule, team()), rule.id)
   }
-  s.meet = { week: 100, won: 0, cups: 0 } // 100 chia hết cho 5: luật ba người
+  s.meet = { week: 100, won: 0, cups: 0, team: null } // 100 chia hết cho 5: luật ba người
   s.team = s.disciples.slice(0, 5).map(d => d.id)
-  assert.equal(s.team.length, 5)
+  const main = [...s.team]
+  assert.equal(main.length, 5)
+  s.meet.team = [...main]
   assert.match(g.meetBout(s, r) as string, /phạm luật/)
-  s.team = [...s.team.slice(0, 2), null, null, null]
+  s.meet.team = [...main.slice(0, 2), 99999, null, null] // người đã rời phái thì để trống
   const had = s.artifacts.length, win = () => (g.meetBout(s, r) as g.Bout<g.Fought>).settle({ win: true, events: [], rounds: 1, fallen: 0, size: 2 })
   for (let k = 0; k < g.MEET_ROUNDS; k++) { assert.equal(s.meet.cups, 0); win() }
   assert.deepEqual([s.meet.won, s.meet.cups, s.artifacts.length], [5, 1, had + 1])
+  assert.deepEqual(s.team, main) // đấu Đại Hội không đụng đội vượt ải
+  assert.deepEqual(s.meet.team, [...main.slice(0, 2), null, null, null])
+  s.disciples[0].level = g.ASCEND_LEVEL
+  assert.equal(g.ascend(s, s.disciples[0], 'phucdia', seeded(1)).meet.team, null) // đời sau đánh số lại từ đầu
+  const old = JSON.parse(JSON.stringify(s))
+  delete old.meet.team
+  assert.equal(g.parseSave(JSON.stringify(old))!.meet.team, null)
   assert.equal(typeof g.meetBout(s, r), 'string')
   s.trips = []
   g.tick(s, s.last + 1000, r)
-  assert.deepEqual([s.meet.won, s.meet.cups, s.meet.week], [0, 1, g.weekOf(s.last)])
+  assert.deepEqual([s.meet.won, s.meet.cups, s.meet.week, s.meet.team], [0, 1, g.weekOf(s.last), null])
 })
 
 test('bia công đức: đủ mốc mới nhận, mỗi bậc một lần, bản lưu cũ nhận được ngay, phi thăng không mất', () => {

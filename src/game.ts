@@ -58,8 +58,8 @@ export interface Disciple {
 }
 export type FeatId = 'ai' | 'sao' | 'thap' | 'canh' | 'dong' | 'lu' | 'tri' | 'can' | 'bao' | 'su' | 'phap' | 'sung' | 'khien' | 'ngheo' | 'giau' | 'nha'
 export type RuleId = 'ba' | 'khongy' | 'khongthe' | 'nguhanh' | 'bonvai'
-/** Đại Hội: week là số tuần tính từ thứ Hai theo giờ máy, won là số vòng đã thắng tuần này, cups là số kỳ vô địch. */
-export interface Meet { week: number; won: number; cups: number }
+/** Đại Hội: week là số tuần tính từ thứ Hai theo giờ máy, won là số vòng đã thắng tuần này, cups là số kỳ vô địch, team là đội hình riêng (null là để máy xếp). */
+export interface Meet { week: number; won: number; cups: number; team: (number | null)[] | null }
 export type DaoId = 'cong' | 'thu' | 'tam'
 export interface Artifact { id: number; kind: ArtifactKind; rarity: number; plus: number }
 export interface Weapon { id: number; kind: WeaponKind; rarity: number; plus: number }
@@ -382,7 +382,7 @@ export function newGame(now: number, r: Rng = Math.random): State {
     buildings: { hall: 1, field: 1, mine: 1, alchemy: 1, recruit: 1, inn: 1 },
     disciples: [], team: [null, null, null, null, null], formation: null, candidates: [], artifacts: [], weapons: [], spirits: [], seen: [], manual: false,
     stage: 0, stars: [], tower: 0, trips: [], bonds: {}, couples: [], cases: [], heard: [], nextCase: 120,
-    mats: noElixirs(), elixirs: noElixirs(), antidote: false, orders: [], nextGuest: 30, market: null, fame: 0, side: null, ancestors: [], sect: 'Vô Ưu Tông', duels: [], siege: null, nextSiege: 600, broken: {}, daily: newDaily(now), feats: {}, meet: { week: weekOf(now), won: 0, cups: 0 }, nextId: 1, log: [], nextEvent: 20,
+    mats: noElixirs(), elixirs: noElixirs(), antidote: false, orders: [], nextGuest: 30, market: null, fame: 0, side: null, ancestors: [], sect: 'Vô Ưu Tông', duels: [], siege: null, nextSiege: 600, broken: {}, daily: newDaily(now), feats: {}, meet: { week: weekOf(now), won: 0, cups: 0, team: null }, nextId: 1, log: [], nextEvent: 20,
   }
   s.disciples = (['the', 'kiem', 'y'] as Role[]).map(role => makeDisciple(s, r, 0, role))
   s.team = autoTeam(s)
@@ -685,7 +685,7 @@ export function tick(s: State, now: number, r: Rng = Math.random): TickReport {
   const seconds = Math.min(OFFLINE_CAP, Math.max(0, (now - s.last) / 1000))
   s.last = now
   if (s.daily.day !== newDaily(now).day) s.daily = newDaily(now)
-  if (s.meet.week !== weekOf(now)) s.meet = { ...s.meet, week: weekOf(now), won: 0 }
+  if (s.meet.week !== weekOf(now)) s.meet = { ...s.meet, week: weekOf(now), won: 0, team: null }
   const before = { stone: s.stone, ore: s.ore, herb: s.herb, pill: s.pill }
   const q = rates(s, Math.max(1, seconds))
   s.stone += q.stone * seconds
@@ -1671,6 +1671,8 @@ export function meetEnemies(s: State, round = s.meet.won): Enemy[] {
   return rule.id === 'ba' ? foes.slice(0, 3) : rule.id === 'bonvai' ? foes.slice(0, 4) : foes
 }
 const MEET_STEPS = [-2, -1.5, -1, -0.6, -0.2]
+/** Đội ra sân, không đụng tới đội vượt ải. Chưa xếp thì máy xếp đúng luật; ai đã rời phái hoặc đi vắng thì để trống. */
+export const meetTeam = (s: State): (number | null)[] => s.meet.team?.map(id => (find(s, id) && !isAway(s, id!) ? id : null)) ?? autoTeam(s, meetEnemies(s), meetRule(s.meet.week).join)
 /** Vòng cuối tặng thêm một pháp bảo và ba nguyên liệu. */
 export function meetReward(s: State, round: number): { stone: number; ore: number; exp: number; pill: number; rarity: number | null } {
   const w = stageReward(s.stage)
@@ -1680,10 +1682,12 @@ export function meetBout(s: State, r: Rng = Math.random): Bout<Fought> | string 
   const index = s.meet.won, { week } = s.meet
   if (s.stage < MEET_STAGE) return `Vượt ải ${MEET_STAGE} mới được mời`
   if (index >= MEET_ROUNDS) return 'Tuần này đã vô địch rồi'
-  const block = meetBlock(meetRule(week), seated(s).flatMap(d => d ?? []))
+  const ids = meetTeam(s), block = meetBlock(meetRule(week), seated({ ...s, team: ids }).flatMap(d => d ?? []))
   if (block) return block
   const w = meetReward(s, index)
   return engage(s, meetEnemies(s), w, meetLand(week), result => {
+    // Giữ nguyên đội vừa đấu cho vòng sau và cho trang kết quả
+    if (s.meet.week === week) s.meet.team = ids
     if (result.win) {
       // Đánh vắt qua nửa đêm Chủ Nhật thì vẫn tính cho tuần đã vào sân.
       if (s.meet.week === week) s.meet.won = index + 1
@@ -1696,7 +1700,7 @@ export function meetBout(s: State, r: Rng = Math.random): Bout<Fought> | string 
       addLog(s, w.rarity === null ? `Thắng ${RIVALS[index]} ở Đại Hội. Hai bên bắt tay, rồi cùng đi tìm chỗ bán nước.` : `Vô địch Đại Hội lần thứ ${s.meet.cups}. Cúp to quá, không lọt cửa Đại Điện.`)
     } else addLog(s, `Thua ${RIVALS[index]} ở Đại Hội. Khán giả vỗ tay vì lịch sự.`)
     return { error: null, result, index }
-  })
+  }, ids)
 }
 
 // ---------- Yêu Ma Công Sơn ----------
@@ -2014,7 +2018,7 @@ export function ascend(s: State, d: Disciple, id: BoonId, r: Rng = Math.random):
   next.duels = s.duels
   next.daily = s.daily
   next.feats = s.feats
-  next.meet = s.meet
+  next.meet = { ...s.meet, team: null }
   next.manual = s.manual
   addLog(next, `Chân dung tổ sư ${name} được treo trong Đại Điện. Ân huệ ${BOONS[id].name} còn ấm như bánh mới ra lò.`)
   return next
@@ -2123,6 +2127,7 @@ export function parseSave(json: string): State | null {
     s.daily ??= newDaily(s.last)
     s.feats ??= {}
     s.meet ??= { week: weekOf(s.last), won: 0, cups: 0 }
+    s.meet.team ??= null
     s.siege ??= null
     s.nextSiege ??= 600
     s.broken ??= {}
