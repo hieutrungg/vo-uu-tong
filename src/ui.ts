@@ -1,17 +1,18 @@
 import { ELEMENT_COLOR, PALE, PLOTS, ROAD, SIZE, artUrl, battlefield, buildingName, buildingTier, discipleName, foreground, gearArt, haloName, monsterName, tomeName, towerField } from './art.ts'
 import type { Mood } from './art.ts'
 import * as g from './game.ts'
-import { play, prefs, setPrefs } from './audio.ts'
+import { overlay, play, prefs, setPrefs } from './audio.ts'
 import type { Sound } from './audio.ts'
+import { storeAll, stored } from './offline.ts'
 import { CHAPTERS } from './story.ts'
 import { GUESTS } from './guests.ts'
 import { CASH, helpFor, stuck } from './guide.ts'
 import type { Cash } from './guide.ts'
 import { MAX_DUELS, addDuel, cleanName, decode, duelLand, encode } from './duel.ts'
 import type { Choice, Effect } from './cases.ts'
-import type { Aid, ArtId, BoonId, BuildingId, DailyId, Disciple, Element, ElixirId, Gear, Job, Spirit, State, Target, TickReport, Ware, WeaponKind } from './game.ts'
+import type { Aid, ArtId, BoonId, BuildingId, DailyId, Disciple, Element, ElixirId, FeatId, Gear, Job, Spirit, State, Target, TickReport, Ware, WeaponKind } from './game.ts'
 
-interface Host { state(): State; changed(): void; reset(): void; story(chapter: number): void; /** where: stage:<ải>, tower, siege, duel:<thứ tự>, door:<bí cảnh>:<cửa> */ fight(where: string): g.Result; ascend(d: Disciple, boon: BoonId): void; /** Đổi giữa ngắm cả quần đảo và đảo chính */ overview(): void }
+interface Host { state(): State; changed(): void; reset(): void; restore(s: State): void; story(chapter: number): void; /** where: stage:<ải>, tower, siege, duel:<thứ tự>, door:<bí cảnh>:<cửa> */ fight(where: string): g.Result; ascend(d: Disciple, boon: BoonId): void; /** Đổi giữa ngắm cả quần đảo và đảo chính */ overview(): void }
 const $ = <T extends HTMLElement>(q: string) => document.querySelector<T>(q)!
 
 const num = (n: number) => n >= 1e6 ? `${(n / 1e6).toFixed(1).replace('.', ',')}Tr` : n >= 1e4 ? `${(n / 1e3).toFixed(1).replace('.', ',')}K` : Math.floor(n).toLocaleString('vi-VN')
@@ -83,7 +84,7 @@ const BOLTS = [200, 800, 1400], REVEAL = 1900
 
 export function createUi(host: Host) {
   const hud = $('#hud'), panel = $<HTMLDialogElement>('#panel'), toastBox = $('#toast')
-  let route = '', slot = 0, party: number[] = [], armed = '', lastForged = 0, lastSummoned = 0, pointerDown = false, lastHud = '', lastPanel = '', offline: TickReport | null = null, verdict: { text: string; faces: Disciple[] } | null = null, strike: { success: boolean; scene: string; level: number } | null = null, toastTimer = 0, hudHold = 0, fought: g.Fought | null = null, draft = ''
+  let route = '', slot = 0, party: number[] = [], armed = '', lastForged = 0, lastSummoned = 0, pointerDown = false, lastHud = '', lastPanel = '', offline: TickReport | null = null, verdict: { text: string; faces: Disciple[] } | null = null, strike: { success: boolean; scene: string; level: number } | null = null, toastTimer = 0, hudHold = 0, fought: g.Fought | null = null, draft = '', incoming: State | null = null
   /** Việc đang gom đồ để làm, và bảng đã bấm nó. */
   let wish = '', from = '', lastPurse = ''
 
@@ -105,10 +106,10 @@ export function createUi(host: Host) {
     return `<ul class="res">${res('stone', q.stone)}${res('ore', q.ore)}${res('herb', q.herb)}${res('pill', s.herb >= 1 || q.herb > 0 ? q.pill : 0)}</ul>`
   }
   function hudHtml(s: State) {
-    const goal = g.nextGoal(s), ready = s.disciples.filter(g.canBreak).length, due = g.dailyDue(s).length
+    const goal = g.nextGoal(s), ready = s.disciples.filter(g.canBreak).length, due = g.dailyDue(s).length + g.featsDue(s).length
     const nav = (r: g.Panel, n: IconName, label: string, badge = 0, hint = '') => `<button type="button" data-act="open|${r}">${icon(n)}<span>${label}</span>${badge ? `<em>${badge}<span class="sr"> ${hint}</span></em>` : ''}</button>`
     return `<header><h1>Vô Ưu Tông <small>cấp ${s.buildings.hall}</small></h1>
-      <button type="button" class="sound" data-act="open|sound"><img class="icon" src="${artUrl('icon-sound')}" alt="">Âm thanh</button>${purse(s)}</header>
+      <button type="button" class="sound" data-act="open|sound"><img class="icon" src="${artUrl('icon-sound')}" alt="">Cài đặt</button>${purse(s)}</header>
       <button type="button" class="goal" data-act="open|${goal.panel}"><small>Việc nên làm</small>${goal.text}</button>
       ${button('open|daily', due ? `Nhận thưởng (${due})` : `Việc hôm nay ${Math.min(g.dailyDone(s).length, g.DAILY_NEED)}/${g.DAILY_NEED}`, `today ${due ? 'main' : ''}`)}
       <button type="button" class="far" data-act="overview" title="Toàn cảnh quần đảo"><span class="sr">Toàn cảnh quần đảo</span><img src="${artUrl('isle-nui')}" alt=""></button>
@@ -119,6 +120,7 @@ export function createUi(host: Host) {
   // ---------- Các bảng ----------
   const spiritText = (x: Spirit, d?: Disciple) => `${modText(g.spiritMods(x, d))}${d && !g.suits(x, d) ? ' · Khác linh căn, còn một nửa' : ''}`
   const gearList = (s: State) => g.allGear(s).sort((a, b) => +!!b.owner - +!!a.owner || b.item.rarity - a.item.rarity || b.item.plus - a.item.plus)
+  const featTabs = (on: 'daily' | 'feats', s: State) => `<div class="tabs">${([['daily', 'Hôm nay', g.dailyDue(s).length], ['feats', 'Bia Công Đức', g.featsDue(s).length]] as const).map(([id, label, n]) => button(`open|${id}`, `${label}${n ? ` (${n})` : ''}`, id === on ? 'on' : '', `aria-pressed="${id === on}"`)).join('')}</div>`
   const upgradeBox = (s: State, id: BuildingId) => {
     const block = g.upgradeBlock(s, id), lv = s.buildings[id]
     return `<div class="row between"><span>Cấp ${lv}${block ? '' : ` → ${lv + 1}`}</span>${block ? `<span class="muted grow">${block}</span>${lv < g.MAX_BUILDING ? button(`upgrade|${id}`, 'Xem cách làm') : ''}` : button(`upgrade|${id}`, `Nâng cấp ${cost(g.buildCost(id, lv))}`, 'main')}</div>`
@@ -131,7 +133,7 @@ export function createUi(host: Host) {
   const wreck = (s: State, at: Target) => s.broken[at] ? `<p class="land"><span><b class="hot">Yêu ma vừa phá nơi này.</b> ${at === 'smith' || at === 'market' ? 'Đóng cửa' : `Sản lượng giảm ${percent(g.HURT)}`} tới khi sửa xong, còn ${clock(s.broken[at])}.</span></p>` : ''
   const jobLabel = (s: State, d: Disciple) => (g.isAway(s, d.id) ? 'Đang đi bí cảnh' : g.isGuard(s, d.id) ? 'Đang giữ đảo' : d.job ? g.JOB_NAMES[d.job] : 'Đang tu luyện')
 
-  const tabs = (on: string) => `<div class="tabs">${([['battle', 'Vượt ải'], ['tower', 'Tháp'], ['realm', 'Bí cảnh'], ['duel', 'Khiêu chiến']]).map(([r, label]) => button(`open|${r}`, label, r === on ? 'on' : '', `aria-pressed="${r === on}"`)).join('')}</div>`
+  const tabs = (on: string) => `<div class="tabs">${([['battle', 'Vượt ải'], ['tower', 'Tháp'], ['realm', 'Bí cảnh'], ['duel', 'Khiêu chiến'], ['meet', 'Đại Hội']]).map(([r, label]) => button(`open|${r}`, label, r === on ? 'on' : '', `aria-pressed="${r === on}"`)).join('')}</div>`
   const tricksOf = (foes: g.Enemy[]) => [...new Set(foes.flatMap(e => e.trick ?? []))]
   const foesBox = (foes: g.Enemy[]) => `<div class="foes">${foes.map(e => `<div><img src="${artUrl(monsterName(e))}" alt=""><small>${e.name}</small><small>${g.ROLES[e.role].name.replace(' Tu', '')} ${elementTag(e.element)}</small><small>Sợ ${elementTag(g.counter(e.element))}</small>${e.trick ? `<small class="trick"><img src="${artUrl(`trick-${e.trick}`)}" alt="">${g.TRICKS[e.trick].name}</small>` : ''}</div>`).join('')}</div>${tricksOf(foes).length ? `<ul class="tricks">${tricksOf(foes).map(k => `<li><img src="${artUrl(`trick-${k}`)}" alt=""><span><b>${g.TRICKS[k].name}:</b> ${g.TRICKS[k].desc}</span></li>`).join('')}</ul>` : ''}`
   const landBox = (id?: g.LandId) => id ? `<p class="land row"><img class="bond" src="${artUrl(`land-${id}`)}" alt=""><span><b>${g.LANDS[id].name}:</b> ${g.LANDS[id].desc}</span></p>` : ''
@@ -203,7 +205,7 @@ export function createUi(host: Host) {
   function kiepScene(d: Disciple, helper: string, success?: boolean) {
     const body = (mood: string, cls = '') => `<img class="who ${cls}" src="${artUrl(`${discipleName(d)}-${mood}`)}" alt="">`
     const done = success !== undefined, ring = success && haloName(d)
-    return `<div class="kiep ${done ? 'struck' : ''}" style="background-image:url(${artUrl('bg-kiep')})">${ring ? `<img class="ring after" src="${artUrl(ring)}" alt="">` : ''}${done ? body('shock', 'before') + body(success ? 'happy' : 'sad', 'after') : body('calm')}${helper}${done ? [0, 1, 2].map(i => `<img class="bolt b${i}" src="${artUrl('fx-thunder')}" alt="">`).join('') : ''}</div>`
+    return `<div class="kiep ${done ? 'struck' : ''}" style="background-image:url(${artUrl(g.greatRealm(d.level + (success ? 0 : 1)) >= 6 ? 'bg-kiep2' : 'bg-kiep')})">${ring ? `<img class="ring after" src="${artUrl(ring)}" alt="">` : ''}${done ? body('shock', 'before') + body(success ? 'happy' : 'sad', 'after') : body('calm')}${helper}${done ? [0, 1, 2].map(i => `<img class="bolt b${i}" src="${artUrl('fx-thunder')}" alt="">`).join('') : ''}</div>`
   }
   const helperArt = (s: State, d: Disciple, aid: Aid) => {
     if (!aid) return ''
@@ -235,7 +237,7 @@ export function createUi(host: Host) {
   /** Địch của bảng đang mở, để tự xếp đội khắc hệ. */
   function foesOf(s: State): g.Fighter[] {
     const [name, a = ''] = route.split(':'), duel = name === 'duel' ? s.duels[+a] : undefined, guest = duel && decode(duel.code)
-    return guest ? g.squad(guest).filter(f => f !== null) : name === 'tower' ? g.towerEnemies(s.tower, g.hardness(s)) : g.stageEnemies(stageAt(s, name === 'battle' ? a : ''), g.hardness(s))
+    return guest ? g.squad(guest).filter(f => f !== null) : name === 'tower' ? g.towerEnemies(s.tower, g.hardness(s)) : name === 'meet' ? g.meetEnemies(s) : g.stageEnemies(stageAt(s, name === 'battle' ? a : ''), g.hardness(s))
   }
 
   const views: Record<string, (s: State, arg: string, arg2: string) => [title: string, body: string]> = {
@@ -423,7 +425,7 @@ export function createUi(host: Host) {
       const spot = (k: number) => `style="--x:${ROAD[k][0]}%;--y:${ROAD[k][1]}%"`
       const team = s.team.map(id => g.find(s, id)).filter(d => d !== undefined)
       // Mỗi phần truyện một bản đồ, mở theo ải đang xem.
-      const maps: [from: number, to: number, name: string, art: string][] = [[0, g.CORE, 'đường núi', 'bg-hanhtrinh'], [g.CORE, g.PART2, 'đường mây', 'bg-hanhtrinh2'], [g.PART2, g.STAGES.length, 'đường biển', 'bg-hanhtrinh3']]
+      const maps: [from: number, to: number, name: string, art: string][] = [[0, g.CORE, 'đường núi', 'bg-hanhtrinh'], [g.CORE, g.PART2, 'đường mây', 'bg-hanhtrinh2'], [g.PART2, g.PART3, 'đường biển', 'bg-hanhtrinh3'], [g.PART3, g.STAGES.length, 'đường Hoàng Tuyền', 'bg-hanhtrinh4']]
       const now = maps.findIndex(([, to]) => i < to), [from, to, , map] = maps[now], here = s.stage >= from && s.stage < to
       const road = ROAD.map((_, k) => k >= from && k < to ? stop(k) : '').join('') + (here ? `<div class="camp" ${spot(s.stage)}>${team.map(d => standing(d, 'calm')).join('')}</div>` : '')
       const beyond = s.stage < g.CORE ? '' : `<div class="row wrap">${maps.map(([a, b, name], k) => k === now || s.stage < a ? '' : button(`open|battle:${Math.min(s.stage, b - 1)}`, `${k < now ? 'Về' : 'Tới'} ${name}, ải ${a + 1} đến ${b}`)).join('')}</div>`
@@ -438,11 +440,23 @@ export function createUi(host: Host) {
 
     tower(s) {
       if (s.stage < g.TOWER_STAGE) return ['Xuất chiến', `${tabs('tower')}${banner('bg-thap', '<h3>Tháp Trấn Yêu</h3>')}<p>Cửa tháp khóa bằng một ổ khóa và một tờ giấy: "Vượt ải ${g.TOWER_STAGE} rồi hãy quay lại".</p>`]
-      const foes = g.towerEnemies(s.tower, g.hardness(s)), w = g.towerReward(s.tower)
-      return ['Xuất chiến', `${tabs('tower')}${banner(towerField(s.tower), `${corners('bg-thap')}<h3>Tầng ${s.tower + 1}${w.rarity === null ? '' : ' (thủ lĩnh)'}</h3>`)}<p class="muted">Tháp không có tầng cuối, người xây tháp quên mất chỗ dừng. Cứ 5 tầng gặp một thủ lĩnh giữ pháp bảo.</p>${landBox(g.towerLand(s.tower))}
+      const foes = g.towerEnemies(s.tower, g.hardness(s)), w = g.towerReward(s.tower), { boss, story } = g.towerStage(s.tower)
+      return ['Xuất chiến', `${tabs('tower')}${banner(towerField(s.tower), `${corners('bg-thap')}<h3>Tầng ${s.tower + 1}${w.rarity === null ? '' : ' (thủ lĩnh)'}</h3>`)}<p class="muted">${s.tower % 10 === 9 ? `${boss}: "${story}"` : 'Tháp không có tầng cuối, người xây tháp quên mất chỗ dừng. Cứ 5 tầng gặp một thủ lĩnh giữ pháp bảo.'}</p>${landBox(g.towerLand(s.tower))}
         ${foesBox(foes)}
         <p>${foesPower(foes)} · Thưởng ${cost(w)} ${icon('pill')}${num(w.pill)} và ${num(w.exp)} tu vi mỗi người${w.rarity === null ? '' : `, một pháp bảo <b class="t${w.rarity}">${g.RARITIES[w.rarity].name}</b>`}</p>
         ${lineup(s, 'fight|tower', foes)}`]
+    },
+
+    meet(s) {
+      const { week, won, cups } = s.meet, rule = g.meetRule(week), head = (t: string) => `${tabs('meet')}${banner('bg-daihoi', `${corners('bg-daihoi')}<h3>${t}</h3>`)}`
+      if (s.stage < g.MEET_STAGE) return ['Xuất chiến', `${head('Đại Hội')}<p>Thiệp mời ghi: "Vượt ải ${g.MEET_STAGE} rồi hãy tới, kẻo bị khiêng về". Lời lẽ rất quan tâm.</p>`]
+      const row = g.RIVALS.map((name, i) => `<li class="${i < won ? 'got' : ''}"><i class="star"></i>${name}${i < won ? ' <small>đã thắng</small>' : i === won ? ' <small>đang chờ trên sân</small>' : ''}</li>`).join('')
+      const top = `<p class="muted">Mỗi tuần một kỳ, thứ Hai đổi luật và đổi sân. Thua thì đấu lại, không mất gì.${cups ? ` Đã vô địch <b>${cups} kỳ</b>.` : ''}</p><p class="land row"><span><b>Luật tuần này, ${rule.name}:</b> ${rule.desc}</span></p>${landBox(g.meetLand(week))}<ul class="goals">${row}</ul>`
+      if (won >= g.MEET_ROUNDS) { const next = g.meetRule(week + 1); return ['Xuất chiến', `${head('Vô địch tuần này')}${top}<p>Cúp đã mang về. Kỳ sau đấu theo luật <b>${next.name}</b>: ${next.desc}</p>`] }
+      const foes = g.meetEnemies(s), w = g.meetReward(s, won), block = g.meetBlock(rule, g.seated(s).flatMap(d => d ?? []))
+      return ['Xuất chiến', `${head(`Vòng ${won + 1}/${g.MEET_ROUNDS}: ${g.RIVALS[won]}`)}${top}${foesBox(foes)}
+        <p>${foesPower(foes)} · Thưởng ${cost(w)} ${icon('pill')}${num(w.pill)} và ${num(w.exp)} tu vi mỗi người${w.rarity === null ? '' : `, ba nguyên liệu và một pháp bảo <b class="t${w.rarity}">${g.RARITIES[w.rarity].name}</b>`}</p>
+        ${block ? `<p class="hot">${block}. Bấm Tự xếp đội để xếp đúng luật.</p>` : ''}${lineup(s, 'fight|meet', foes)}`]
     },
 
     siege(s) {
@@ -610,14 +624,34 @@ export function createUi(host: Host) {
       const done = g.dailyDone(s).length, due = g.dailyDue(s)
       const gift = (id: DailyId | 'chest') => { const w = g.dailyGift(s, id); return `<span class="effects">${loot(w)}${w.mats ? ` <span>${w.mats} nguyên liệu hiếm</span>` : ''}</span>` }
       const claim = (id: DailyId | 'chest', wait: string) => (s.daily.got.includes(id) ? '<b class="good">Đã nhận</b>' : due.includes(id) ? button(`daily|${id}`, 'Nhận', 'main') : wait)
-      return ['Việc hôm nay', `<div class="row between ${due.includes('chest') ? 'fresh' : ''}"><img class="bond" src="${artUrl('deco-ruong')}" alt=""><span class="grow"><b>Rương thưởng: xong ${Math.min(done, g.DAILY_NEED)}/${g.DAILY_NEED} việc</b>${gift('chest')}</span>${claim('chest', '')}</div>
+      return ['Việc hôm nay', `${featTabs('daily', s)}<div class="row between ${due.includes('chest') ? 'fresh' : ''}"><img class="bond" src="${artUrl('deco-ruong')}" alt=""><span class="grow"><b>Rương thưởng: xong ${Math.min(done, g.DAILY_NEED)}/${g.DAILY_NEED} việc</b>${gift('chest')}</span>${claim('chest', '')}</div>
         <p class="muted">Chọn ${g.DAILY_NEED} việc bất kỳ là đủ mở rương. Nửa đêm danh sách làm lại từ đầu, thưởng chưa nhận sẽ mất.</p>
         <ul class="rows">${g.DAILIES.map(x => `<li class="row"><img class="bond" src="${artUrl(`daily-${x.id}`)}" alt=""><span class="grow"><b>${x.name}</b> <small class="inline">${Math.min(s.daily.done[x.id] ?? 0, x.need)}/${x.need}</small><small>${x.desc}</small>${gift(x.id)}</span>${claim(x.id, s.stage < x.stage ? `<small class="muted">Vượt ải ${x.stage} để mở</small>` : button(`open|${x.panel}`, 'Đi làm', '', `aria-label="Đi làm: ${x.name}"`))}</li>`).join('')}</ul>`]
     },
-    sound: () => ['Âm thanh', `${([['music', 'Nhạc nền'], ['sfx', 'Tiếng động']] as const).map(([k, label]) => `<label class="volume"><span>${label}</span><input type="range" min="0" max="1" step="0.05" value="${prefs[k]}" data-volume="${k}" data-act="volume|${k}"></label>`).join('')}
-      <div class="row">${button('mute', prefs.mute ? 'Bật tiếng' : 'Tắt tiếng', 'main')}</div>`],
+    feats(s) {
+      const due = g.featsDue(s), all = g.FEATS.reduce((n, f) => n + f.steps.length, 0), got = Object.values(s.feats).reduce((n, x) => n + x, 0)
+      // Cái nhận được lên đầu, cái đã xong hết xuống cuối
+      const rank = (f: (typeof g.FEATS)[number]) => (due.includes(f) ? 0 : g.featStep(s, f) === null ? 2 : 1)
+      return ['Bia Công Đức', `${featTabs('feats', s)}<p class="muted">Đã khắc ${got}/${all} dòng. Công đức ghi trên đá nên phi thăng rồi vẫn còn.</p>
+        <ul class="rows">${[...g.FEATS].sort((a, b) => rank(a) - rank(b)).map(f => {
+          const need = g.featStep(s, f), tier = s.feats[f.id] ?? 0, have = f.have(s)
+          return `<li class="row"><img class="bond" src="${artUrl(`feat-${f.id}`)}" alt=""><span class="grow"><b>${f.name}</b>${f.steps.length > 1 ? ` <small class="inline">bậc ${tier}/${f.steps.length}</small>` : ''}<small>${f.desc}</small>${need === null ? '' : `${need > 1 ? `<small>${num(Math.min(have, need))}/${num(need)}</small>` : ''}<span class="effects">${loot(g.featGift(s, f.id))}</span>`}</span>${need === null ? '<b class="good">Đã khắc đủ</b>' : due.includes(f) ? button(`feat|${f.id}`, 'Nhận', 'main') : ''}</li>`
+        }).join('')}</ul>`]
+    },
+    sound: () => ['Cài đặt', `<h3>Âm thanh</h3>${([['music', 'Nhạc nền'], ['sfx', 'Tiếng động'], ['place', 'Thác nước, lò lửa']] as const).map(([k, label]) => `<label class="volume"><span>${label}</span><input type="range" min="0" max="1" step="0.05" value="${prefs[k]}" data-volume="${k}" data-act="volume|${k}"></label>`).join('')}
+      <div class="row">${button('mute', prefs.mute ? 'Bật tiếng' : 'Tắt tiếng', 'main')}</div>
+      <h3>Sao lưu</h3><p class="muted">Tông môn nằm trong trình duyệt này. Xóa dữ liệu trình duyệt là mất, nên thỉnh thoảng cất một bản.</p>
+      ${incoming ? `<div class="row between"><span class="grow"><b>${incoming.sect}</b><small>${incoming.disciples.length} đệ tử, qua ${incoming.stage} ải, tháp tầng ${incoming.tower}</small></span>${button('restore', 'Thay tông môn hiện tại', 'danger')}</div>`
+        : `<div class="row wrap">${button('backup', 'Tải bản sao lưu về máy')}<label class="btn">Nạp bản sao lưu<input type="file" accept=".json,application/json" data-field="backup"></label></div>`}
+      ${stored.ready ? `<h3>Chơi khi mất mạng</h3>${stored.have < stored.total ? `<p class="muted">Đã có ${stored.have}/${stored.total} tranh trong máy. Tải nốt thì không có mạng vẫn chơi được, cả bộ khoảng 45 MB.</p><div class="row">${button('store', stored.busy ? 'Đang tải…' : 'Tải sẵn cả game')}</div>` : '<p>Đã tải đủ, không có mạng vẫn chơi được.</p>'}` : ''}`],
     log: s => ['Nhật ký phái', `${s.cases.length ? `<div class="row between"><span>${s.cases.length} chuyện chờ phán xử</span>${button('open|case', 'Phán xử', 'main')}</div>` : ''}${s.seen.length ? `<h3>Xem lại truyện</h3><div class="row wrap">${[...s.seen].sort((a, b) => a - b).map(i => button(`story|${i}`, CHAPTERS[i].title)).join('')}</div><h3>Chuyện trong phái</h3>` : ''}<ol class="log">${s.log.map(e => `<li><time>${new Date(e.t).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</time>${e.text}</li>`).join('')}</ol>
       <div class="foot">${button('reset', armed === 'reset' ? 'Bấm lần nữa để xóa hết và chơi lại' : 'Chơi lại từ đầu', 'danger')}</div>`],
+
+    met(s, arg, i) {
+      if (arg !== 'win') return views.result(s, 'meet', i)
+      const last = +i === g.MEET_ROUNDS - 1, w = g.meetReward(s, +i)
+      return [last ? 'Vô địch!' : 'Thắng vòng này!', `${afterBattle(s, 'bg-daihoi', true)}<p>${last ? `Vô địch Đại Hội lần thứ ${s.meet.cups}. Cúp to quá, không lọt cửa Đại Điện.` : `Đã thắng ${g.RIVALS[+i]}.`}</p><p class="prize">${cost(w)} ${icon('pill')}${num(w.pill)} <span>+${num(w.exp)} tu vi mỗi người</span></p>${w.rarity === null ? '' : `<p>Nhận ba nguyên liệu và một pháp bảo <b class="t${w.rarity}">${g.RARITIES[w.rarity].name}</b>, đã cất vào bảo khố.</p>`}<div class="foot">${button('close', 'Về tông môn')}${button('open|meet', last ? 'Xem bảng đấu' : 'Vòng tiếp', 'main')}</div>`]
+    },
 
     climb(s, arg, i) {
       const w = g.towerReward(+i)
@@ -626,12 +660,12 @@ export function createUi(host: Host) {
     },
 
     result(s, arg, i) {
-      const win = arg === 'win', w = g.stageReward(+i), f = arg === 'tower' ? null : fought, half = g.starReward(+i), gained = f?.gained ?? 0, x = fought?.result
+      const win = arg === 'win', w = g.stageReward(+i), f = arg === 'tower' || arg === 'meet' ? null : fought, half = g.starReward(+i), gained = f?.gained ?? 0, x = fought?.result
       // Còn người đứng mà vẫn thua thì chỉ có thể vì hết hiệp.
       const late = x && !x.win && x.fallen < x.size
       const fresh = [2, 4].filter(b => gained & b).length, mask = s.stars[+i] ?? 0
       const starBox = `<ul class="goals">${g.STARS.map((x, k) => `<li class="${mask >> k & 1 ? 'got' : ''}"><i class="star"></i>${x}${gained >> k & 1 ? ' <small class="good">mới đạt</small>' : ''}</li>`).join('')}</ul>${fresh ? `<p class="prize">Thưởng sao ${cost({ stone: half.stone * fresh, ore: half.ore * fresh })}</p>` : ''}${f?.gift === undefined ? '' : `<p>Đủ mốc sao, nhận một pháp bảo <b class="t${f.gift}">${g.RARITIES[f.gift].name}</b>, đã cất vào bảo khố.</p>`}`
-      return [win ? 'Đại thắng!' : 'Tạm lui', afterBattle(s, arg === 'tower' ? towerField(+i) : battlefield(+i), win) + (win
+      return [win ? 'Đại thắng!' : 'Tạm lui', afterBattle(s, arg === 'tower' ? towerField(+i) : arg === 'meet' ? 'bg-daihoi' : battlefield(+i), win) + (win
         ? `<p>Đã vượt ải ${+i + 1}: ${g.STAGES[+i].name}.</p>${starBox}${f?.first === false ? '' : `<p class="prize">${cost(w)} <span>+${num(w.exp)} tu vi mỗi người</span></p><p>Nhận ${spoils(+i)}</p>${+i + 1 === g.STAGES.length ? '<p>Long Vương ở lại ăn cơm, bếp phải kê thêm một cái chum. Vụ quả trứng khép lại, trong chuồng cũng hết trứng rồi.</p>' : +i + 1 === g.PART2 ? '<p>Tiểu Hoa đã về chuồng, béo hơn trước. Vụ án khép lại, lần này là thật.</p>' : +i >= g.CORE ? '' : +i + 1 === g.CORE ? '<p>Ma Tôn cúi đầu nhận lỗi vụ mất gà. Vô Ưu Tông từ nay vang danh thiên hạ!</p><p class="muted">Tháp Trấn Yêu vẫn còn tầng, nghe nói có người sắp phi thăng, còn chuồng gà thì lại vắng thêm một con.</p>' : `<p>Đại Điện giờ có thể lên cấp ${+i + 2}.</p>`}`}<div class="foot">${button('close', 'Về tông môn', 'main')}${mask === 7 ? '' : button(`open|battle:${+i}`, 'Đánh lại lấy sao')}${+i + 1 >= g.CORE ? button('open|path', 'Danh tiếng, phi thăng') : ''}</div>`
         : `${late ? `<p class="land">Hết ${g.MAX_ROUNDS} hiệp mà địch vẫn còn đứng nên tính là thua. Đội trụ được nhưng thiếu sát thương: thêm Kiếm Tu hoặc Pháp Tu, và hạ Y Tu địch trước.</p>` : ''}<p>Không mất gì ngoài chút thể diện. Vài cách để mạnh hơn:</p><ul class="tips"><li>Dùng đan dược và đột phá cảnh giới.</li><li>Ba người mang cùng bộ pháp bảo thì cả đội mạnh thêm.</li><li>Luyện pháp bảo và truyền công pháp hợp hệ.</li><li>Xếp người có ngũ hành khắc chế địch.</li><li>Đọc địa thế của ải, có đội hợp chỗ này mà không hợp chỗ kia.</li><li>Đọc chiêu của địch: Thể Tu chặn nhảy hàng, Y Tu giải độc, Pháp Tu phá giáp đá.</li><li>Đổi trận pháp cho hợp đội.</li><li>Nâng Dẫn Tiên Đài để mời được người phẩm chất cao hơn.</li></ul><div class="foot">${button('open|disciples', 'Xem đệ tử')}${button(`open|${arg === 'tower' ? 'tower' : `battle:${+i}`}`, 'Xếp lại đội', 'main')}</div>`)]
     },
@@ -691,11 +725,12 @@ export function createUi(host: Host) {
   }
   function open(r: string) {
     route = r
+    overlay(/^(market|inn)\b/.test(r) ? 'market' : /^(kiep|dokiep)\b/.test(r) ? 'kiep' : undefined)
     armed = lastPanel = ''
     // Phaser gọi mở bảng ngay trong pointerup, lúc cờ đang bấm chưa kịp hạ.
     pointerDown = false
     panel.innerHTML = ''
-    panel.className = /^(result|climb|dueled|held|return|offline|verdict|dokiep)/.test(r) ? 'center' : ''
+    panel.className = /^(result|climb|met|dueled|held|return|offline|verdict|dokiep)/.test(r) ? 'center' : ''
     // Bảng giữa màn hình nằm đúng chỗ thông báo cũ
     if (panel.className) hush()
     render()
@@ -703,7 +738,7 @@ export function createUi(host: Host) {
     panel.querySelector('.stop.on')?.scrollIntoView({ inline: 'center', block: 'nearest' })
   }
   const close = () => { if (panel.open) panel.close() }
-  panel.addEventListener('close', () => { route = lastPanel = armed = '' })
+  panel.addEventListener('close', () => { if (panel.open) return; route = lastPanel = armed = ''; overlay() })
 
   function run(act: string) {
     const s = host.state(), [name, a, b] = act.split('|'), had = stock(s), d = g.find(s, +a)
@@ -764,6 +799,7 @@ export function createUi(host: Host) {
       case 'manual': s.manual = !!a; host.changed(); break
       case 'antidote': s.antidote = !s.antidote; host.changed(); break
       case 'deliver': attempt(g.deliver(s, a), 'Khách nhận hàng, trả tiền sòng phẳng', 'invite', bigPic('icon-stone')); break
+      case 'feat': attempt(g.claimFeat(s, a as FeatId), 'Bia Công Đức khắc thêm một dòng', 'invite', bigPic(`feat-${a}`)); break
       case 'daily': attempt(g.claimDaily(s, a as DailyId | 'chest'), a === 'chest' ? 'Mở rương, cả phái được nghỉ sớm' : 'Đã nhận thưởng', 'invite', bigPic(a === 'chest' ? 'deco-ruong' : `daily-${a}`)); break
       case 'buy': attempt(g.buy(s, a as Ware), `Đã mua ${g.WARES[a as Ware].name.toLowerCase()}`, 'invite', bigPic(`icon-${a}`)); break
       case 'sell': attempt(g.sell(s, a as Ware), `Đã bán ${g.WARES[a as Ware].name.toLowerCase()}`, 'invite', bigPic('icon-stone')); break
@@ -777,7 +813,7 @@ export function createUi(host: Host) {
         if (!done.error) { wish = ''; verdict = { text: done.text, faces }; open('verdict'); return }
         break
       }
-      case 'auto': s.team = g.autoTeam(s, foesOf(s)); host.changed(); break
+      case 'auto': s.team = g.autoTeam(s, foesOf(s), route === 'meet' ? g.meetRule(s.meet.week).join : undefined); host.changed(); break
       case 'formation': attempt(g.setFormation(s, s.formation === a ? null : a as g.FormationId)); break
       case 'slot': {
         // Bấm lại ô đang chọn để cho người đó nghỉ
@@ -803,6 +839,17 @@ export function createUi(host: Host) {
       }
       case 'receive': { const e = addDuel(s, draft); if (!e) draft = ''; attempt(e, 'Đã nhận chiến thư', 'page'); break }
       case 'forget': s.duels.splice(+a, 1); host.changed(); break
+      case 'backup': {
+        const link = document.createElement('a'), day = new Date(s.last).toLocaleDateString('sv-SE')
+        link.href = URL.createObjectURL(new Blob([JSON.stringify(s)], { type: 'application/json' }))
+        link.download = `vo-uu-tong-${day}.json`
+        link.click()
+        setTimeout(() => URL.revokeObjectURL(link.href), 10000)
+        say('Đã cất một bản sao lưu')
+        return
+      }
+      case 'restore': if (incoming) { host.restore(incoming); incoming = null; wish = ''; say('Đã về lại tông môn cũ') } close(); break
+      case 'store': void storeAll().then(() => say('Đã tải đủ, không có mạng vẫn chơi được'), () => say('Mạng đứt giữa chừng hoặc máy hết chỗ. Phần đã tải vẫn còn, bấm lại để tải tiếp')).then(render); break
       case 'mute': setPrefs({ mute: !prefs.mute }); break
       case 'story': host.story(+a); return
       case 'reset': wish = ''; host.reset(); close(); break
@@ -810,13 +857,17 @@ export function createUi(host: Host) {
     render()
   }
   panel.addEventListener('input', e => {
-    const el = e.target as HTMLInputElement, key = el.dataset.volume as 'music' | 'sfx' | undefined
+    const el = e.target as HTMLInputElement, key = el.dataset.volume as 'music' | 'sfx' | 'place' | undefined
     if (key) setPrefs({ [key]: +el.value, mute: false })
     if (el.dataset.field === 'code') draft = el.value
   })
   panel.addEventListener('change', e => {
     const el = e.target as HTMLInputElement
     if (el.dataset.volume === 'sfx') play('pill')
+    if (el.dataset.field === 'backup') {
+      void el.files?.[0]?.text().then(text => { incoming = g.parseBackup(text); if (!incoming) { play('no'); say('Tệp này không phải bản sao lưu của Vô Ưu Tông, hoặc đã hỏng') } render() })
+      return
+    }
     if (el.dataset.field !== 'sect') return
     const s = host.state(), name = cleanName(el.value)
     if (name) { s.sect = name; host.changed(); render() }

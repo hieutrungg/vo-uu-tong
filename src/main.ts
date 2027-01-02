@@ -5,15 +5,16 @@ import '@fontsource/be-vietnam-pro/700.css'
 import './style.css'
 import Phaser from 'phaser'
 import { initAudio, music, play } from './audio.ts'
-import { battlefield, towerField } from './art.ts'
+import { battlefield, shore, towerField } from './art.ts'
 import { askCommand } from './command.ts'
 import { playComic } from './comic.ts'
-import { ASCENSION, CORE, ENDING, FINALE, LANDS, PART2, SEA_ENDING, SECRET_REALMS, STAGES, ascend, chapterOf, doorBout, dueEnding, enterDoor, fight, find, newGame, parseSave, seated, siegeBout, siegeTeam, stageBout, tick, towerBout, tripTeam } from './game.ts'
+import { ASCENSION, CORE, ENDING, FINALE, LANDS, PART2, PART3, HELL_ENDING, SEA_ENDING, SECRET_REALMS, STAGES, ascend, chapterOf, doorBout, dueEnding, enterDoor, fight, find, newGame, parseSave, seated, siegeBout, siegeTeam, stageBout, tick, meetBout, towerBout, tripTeam } from './game.ts'
 import type { BattleResult, BoonId, Bout, Command, Disciple, Enemy, Result, State } from './game.ts'
 import { duelBout } from './duel.ts'
 import { BattleScene, SectScene } from './scenes.ts'
 import type { BattleData } from './scenes.ts'
 import { createUi } from './ui.ts'
+import { initOffline } from './offline.ts'
 
 const KEY = 'vo-uu-tong'
 const raw = localStorage.getItem(KEY)
@@ -53,6 +54,7 @@ const ui = createUi({
   changed() { save(); sect.sync(state) },
   overview: () => sect.overview(),
   reset() { state = newGame(Date.now()); save(); sect.sync(state); void story(0) },
+  restore(s) { localStorage.setItem(`${KEY}-truoc`, JSON.stringify(state)); state = s; tick(state, Date.now()); save(); sect.sync(state) },
   story: chapter => void story(chapter).then(() => ui.render()),
   ascend(d: Disciple, boon: BoonId) {
     ui.close()
@@ -65,7 +67,7 @@ const ui = createUi({
       void story(chapter).then(() => startStage(stage))
       return null
     }
-    return kind === 'stage' ? startStage(stage) : kind === 'siege' ? startSiege() : kind === 'tower' ? startTower() : kind === 'duel' ? startDuel(+a) : startDoor(+a, +b)
+    return kind === 'stage' ? startStage(stage) : kind === 'siege' ? startSiege() : kind === 'tower' ? startTower() : kind === 'meet' ? startMeet() : kind === 'duel' ? startDuel(+a) : startDoor(+a, +b)
   },
 })
 
@@ -77,7 +79,7 @@ function show<T>({ bout, team, rivals, field, onDone }: Show<T>) {
   const nameOf = (pos: number) => (pos < 5 ? crew[pos]?.name : guests ? guests[pos - 5]?.name : enemies[pos - 5]?.name) ?? ''
   save()
   ui.close()
-  music(enemies.some(e => e.boss) ? 'boss' : 'battle')
+  music(`${enemies.some(e => e.boss) ? 'boss' : 'battle'}${shore(field)}`)
   hud.hidden = true
   battleHud.hidden = false
   showManual()
@@ -117,7 +119,8 @@ function startStage(stage: number): Result {
       if (due !== null) await story(due)
     }
     if (state.stage >= PART2 && !state.seen.includes(FINALE)) await story(FINALE)
-    if (state.stage >= STAGES.length && !state.seen.includes(SEA_ENDING)) await story(SEA_ENDING)
+    if (state.stage >= PART3 && !state.seen.includes(SEA_ENDING)) await story(SEA_ENDING)
+    if (state.stage >= STAGES.length && !state.seen.includes(HELL_ENDING)) await story(HELL_ENDING)
     ui.showFought(`result:${f.result!.win ? 'win' : 'lose'}:${stage}`, f)
   } })
   return null
@@ -126,6 +129,12 @@ function startTower(): Result {
   const bout = towerBout(state)
   if (typeof bout === 'string') return bout
   show({ bout, team: [...state.team], field: towerField(state.tower), onDone: f => ui.showFought(`climb:${f.result!.win ? 'win' : 'lose'}:${f.index}`, f) })
+  return null
+}
+function startMeet(): Result {
+  const bout = meetBout(state)
+  if (typeof bout === 'string') return bout
+  show({ bout, team: [...state.team], field: 'bg-daihoi', onDone: f => ui.showFought(`met:${f.result!.win ? 'win' : 'lose'}:${f.index}`, f) })
   return null
 }
 function startSiege(): Result {
@@ -155,6 +164,8 @@ function startDoor(realm: number, choice: number): Result {
 }
 
 initAudio()
+// Hết chỗ chứa hoặc bị chặn thì thôi, game vẫn chơi được khi có mạng
+void initOffline().catch(e => console.warn('Không mở được kho chơi khi mất mạng', e))
 music('sect')
 sect.onPick = route => { play('tap'); ui.open(route) }
 const away = tick(state, Date.now())

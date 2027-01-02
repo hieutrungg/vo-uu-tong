@@ -1,5 +1,5 @@
 import Phaser from 'phaser'
-import { SOUNDS, play, warm } from './audio.ts'
+import { SOUNDS, near as hearNear, play, warm } from './audio.ts'
 import type { Sound } from './audio.ts'
 import { BUILDING_ORIGIN, COURT, ELEMENT_COLOR, FALLS, FRONTS, GATE, HOME, HORIZON, ISLES, LANDABLE, PEN, PERCHES, PETS, PROPS, SITES, SIZE, TOOLS, WORLD, artUrl, buildingName, buildingTier, discipleName, foreground, gearArt, ground, haloName, monsterName, mount, poseName, propSpot } from './art.ts'
 import type { Isle, Pose } from './art.ts'
@@ -107,6 +107,7 @@ async function loadPoses(scene: Phaser.Scene, d: Disciple, height: number, names
 const TILE = 1024
 /** Nhỏ hơn mức này là đang ngắm toàn cảnh: ẩn bảng tên từng nhà, bấm vào đâu thì bay tới đó. */
 const FAR = 0.3
+const FORGE = ISLES.find(i => i.art === 'ren')!
 /** Mây trống trên và dưới quần đảo, để kéo được đảo ở rìa ra khỏi thanh nút. */
 const MARGIN = 900
 
@@ -197,7 +198,7 @@ export class SectScene extends Phaser.Scene {
       if (isle && !this.facing(isle)) this.visit(isle)
     })
     this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => this.zoomTo(cam.zoom * (dy > 0 ? 0.9 : 1.1)))
-    await Promise.all([...['prop-cloud', ...Object.keys(ROLES).map(r => `mount-${r}`)].map(n => ensure(this, n, 256, 256)), ensure(this, 'sea'), ensure(this, 'isle-home'), ensure(this, 'isle-hall'), document.fonts.load(`700 20px ${FONT}`, 'Đại Điện')])
+    await Promise.all([...['prop-cloud', ...[...Object.keys(ROLES), 6, 7].map(r => `mount-${r}`)].map(n => ensure(this, n, 256, 256)), ensure(this, 'sea'), ensure(this, 'isle-home'), ensure(this, 'isle-hall'), document.fonts.load(`700 20px ${FONT}`, 'Đại Điện')])
     // Biển mây trôi chậm hơn đảo nên nhìn như ở rất sâu bên dưới.
     // Xếp từng tấm thay vì tileSprite, vì tileSprite nhìn từ xa hở vệt nối.
     for (let x = -3500; x < WORLD.w + 500; x += 3480) for (let y = -4500; y < WORLD.h + 1500; y += 1740) this.add.image(x, y, 'sea').setOrigin(0).setDisplaySize(3482, 1742).setScrollFactor(0.6).setDepth(-10)
@@ -228,6 +229,15 @@ export class SectScene extends Phaser.Scene {
     const label = this.sign(x, y + size * 0.2, name!), zone = this.add.zone(x, y - size * 0.1, size * 0.84, size * 0.76)
     this.clickable(zone, new Phaser.Geom.Rectangle(0, 0, zone.width, zone.height), route, isle)
     this.float(isle, label, zone)
+  }
+  private heard = 0
+  /** Thác và lò lửa nghe rõ dần khi lại gần. */
+  private listen(time: number) {
+    if (time - this.heard < 250) return
+    this.heard = time
+    const { midPoint, worldView } = this.cameras.main, reach = Math.max(worldView.width, worldView.height) * 0.6, close = Math.min(1, 1100 / reach) ** 2
+    const level = (spots: { x: number; y: number }[]) => close * Math.max(0, ...spots.map(p => 1 - Math.hypot(p.x - midPoint.x, p.y - midPoint.y) / reach))
+    hearNear({ water: level(this.streams), fire: level([FORGE]) })
   }
   private float(isle: Isle, ...objs: Phaser.GameObjects.Components.Transform[]) {
     if (isle !== HOME && !calm) for (const obj of objs) this.floats.push({ obj, y: obj.y, isle })
@@ -602,6 +612,7 @@ export class SectScene extends Phaser.Scene {
       a.tag.setVisible((a.leaving || guard ? !!a.path[0]?.fly : !!job) && !!a.still && zoom >= FAR && this.bubble?.actor !== a)
       if (a.tag.visible) a.tag.setText(a.leaving ? 'Đang tới Cổng Bí Cảnh' : guard ? 'Đang ra giữ đảo' : a.path.length ? `Đang tới ${BUILDINGS[job].name}` : JOB_NAMES[job]).setPosition(a.x, y - 88).setScale(near)
     }
+    this.listen(time)
     this.moveHorde(t, Math.min(1, dt * 2), Math.min(big, 2))
     for (const { text, when } of this.labels) text.setScale(near).setVisible(!when || (when === 'far') === zoom < FAR)
     this.bolt?.setVisible(this.due && (calm || t % 3.5 < 0.5)).setAlpha(calm ? 1 : 0.55 + 0.45 * Math.sin(t * 25))
@@ -898,10 +909,11 @@ export class BattleScene extends Phaser.Scene {
       if (this.finished) return
       if (e.round !== round) this.info.onRound((round = e.round))
       if (e.kind === 'land') {
-        play(land === 'kiep' ? 'thunder' : land === 'dam' ? 'poison' : 'hit-hoa')
+        play(land === 'kiep' ? 'thunder' : land === 'dam' ? 'poison' : land === 'quen' ? 'y-thuong' : 'hit-hoa')
         for (const h of e.hits) {
           const u = this.units.get(h.target)!
-          if (h.status) { this.fx(u, 'poison', 0.7); this.float(u, h.status === 'warded' ? 'Kháng độc' : 'Trúng độc', h.status === 'warded' ? '#b8f09a' : '#c9a0ff', 24) }
+          if (h.status === 'cured') { this.fx(u, 'heal', 0.8); this.float(u, 'Quên rồi', '#cfe8ff', 26) }
+          else if (h.status) { this.fx(u, 'poison', 0.7); this.float(u, h.status === 'warded' ? 'Kháng độc' : 'Trúng độc', h.status === 'warded' ? '#b8f09a' : '#c9a0ff', 24) }
           else if (land === 'kiep') { this.fx(u, 'thunder', 1.5, false, 0.7); this.float(u, `Sét ${h.amount}`, '#ffe08a', 30) }
           else this.float(u, `Nóng ${h.amount}`, '#ffb35c', 24)
           this.drop(u, h.hp, h.target < 5 ? -1 : 1)

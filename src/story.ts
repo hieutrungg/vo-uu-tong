@@ -1,12 +1,12 @@
 import type { Drawn, Mood, Place } from './art.ts'
 
 /** a, b là hai đệ tử của người chơi; {a} và {b} trong lời thoại được thay bằng tên họ. */
-export type Who = 'ts' | 'bep' | 'a' | 'b' | 'cao' | 'ma' | 'maKim' | 'da' | 'daLua' | 'vuong' | 'sua' | 'maton' | 'maKim2' | 'ma2' | 'da2' | 'sua2' | 'than' | 'ung2' | 'cua2' | 'ran2' | 'long' | 'guest-chinh' | 'guest-ma' | 'spirit-long'
+export type Who = 'ts' | 'bep' | 'a' | 'b' | 'cao' | 'ma' | 'maKim' | 'da' | 'daLua' | 'vuong' | 'sua' | 'maton' | 'maKim2' | 'ma2' | 'da2' | 'sua2' | 'than' | 'ung2' | 'cua2' | 'ran2' | 'long' | 'do2' | 'hoa2' | 'quan2' | 'diem' | 'guest-chinh' | 'guest-ma' | 'guest-ba' | 'spirit-long'
 export interface Line { who: Who; mood?: Mood; text?: string }
 export interface Frame { place: Place; cast: Line[]; close?: boolean; note?: string }
 export interface Chapter { title: string; frames: Frame[] }
 
-export const EXTRAS: Record<Exclude<Who, 'a' | 'b' | 'guest-chinh' | 'guest-ma' | 'spirit-long'>, Drawn> = {
+export const EXTRAS: Record<Exclude<Who, 'a' | 'b' | 'guest-chinh' | 'guest-ma' | 'guest-ba' | 'spirit-long'>, Drawn> = {
   ts: { look: { female: false, hair: 0, hairColor: 4, accessory: 1 }, role: 'phap', element: 'kim', mood: 'calm' },
   bep: { look: { female: false, hair: 1, hairColor: 1, accessory: 2 }, role: 'y', element: 'tho', mood: 'calm', ladle: true },
   cao: { kind: 'beast', element: 'moc', boss: false },
@@ -28,6 +28,11 @@ export const EXTRAS: Record<Exclude<Who, 'a' | 'b' | 'guest-chinh' | 'guest-ma' 
   cua2: { kind: 'crab', element: 'thuy', boss: false, elite: true },
   ran2: { kind: 'snake', element: 'kim', boss: false, elite: true },
   long: { kind: 'snake', element: 'thuy', boss: true, elite: true },
+  // Phần bốn: người của Địa Phủ; Mạnh Bà chính là Bà Tư bán trứng, tranh guest-ba
+  do2: { kind: 'ghost', element: 'thuy', boss: false, elite: true },
+  hoa2: { kind: 'ghost', element: 'hoa', boss: false, elite: true },
+  quan2: { kind: 'ghost', element: 'tho', boss: false, elite: true },
+  diem: { kind: 'ghost', element: 'kim', boss: true, elite: true },
 }
 
 const say = (who: Who, text?: string, mood: Mood = 'calm'): Line => ({ who, text, mood })
@@ -196,5 +201,41 @@ export const CHAPTERS: Chapter[] = [
     frame('dien', say('bep', 'Ăn đã. Đói thì khó làm cha.', 'happy'), say('long', 'Cho ta... một chum cơm.')),
     frame('dien', say('maton', 'Ngồi dịch vào.'), say('than', 'Hết chỗ dịch rồi.')),
     { ...frame('san', say('ts', 'Nhớ mẹ thì cứ về thăm.', 'happy'), say('spirit-long', 'Chíp!')), note: 'Từ đó, cứ rằm là trời mưa đúng một chỗ: ngay trên chuồng gà. Hết, lần này chắc vậy.' },
+  ] },
+  { title: '21. Vé một chiều', frames: [
+    { ...frame('san', say('ma2', 'Ngon quá. Bọn ta chưa muốn đầu thai.'), say('bep', 'Nồi cơm vơi một nửa rồi!', 'shock')), note: 'Mùi cơm bay xuống tận Hoàng Tuyền. Diêm Vương gửi trát, đòi giải nồi cơm về tòa.' },
+    frame('vongxuyen', say('ts', 'Cho năm vé khứ hồi.'), say('do2', 'Ở đây chỉ bán vé một chiều.')),
+    frame('vongxuyen', say('ung2', 'Bến ta tính vé theo đầu người.'), say('do2', 'Bến ta tính theo kiếp.')),
+    close('vongxuyen', say('do2', 'XƯA NAY CÓ AI ĐÒI VỀ ĐÂU!')),
+  ] },
+  { title: '22. Ma đi dã ngoại', frames: [
+    frame('bingan', say('a', 'Sao ma trải chiếu kín đồi thế này?', 'shock'), say('hoa2', 'Chờ cơm. Ta giữ chỗ từ hôm qua.')),
+    frame('bingan', say('ts', 'Các vị không đi đầu thai à?'), say('hoa2', 'Đầu thai rồi ai giữ chỗ cho ta?')),
+    frame('bingan', say('b', 'Nồi này là bị cáo, không ăn được.'), say('hoa2', 'Ăn hết thì còn ai để xử nữa.')),
+    close('bingan', say('hoa2', 'ĐỂ NỒI LẠI, NGƯỜI CỨ ĐI!')),
+  ] },
+  { title: '23. Bát canh ế', frames: [
+    frame('naiha', say('ts', 'Bà Tư bán trứng! Sao bà ở đây?', 'shock'), say('guest-ba', 'Ngày bán trứng, đêm bán canh.')),
+    frame('naiha', say('guest-ba', 'Từ hôm có mùi cơm, canh ta ế sạch.'), say('bep', 'Để ta nếm xem thiếu gì nào.')),
+    frame('naiha', say('a', 'Bác ơi, thiếu gì hả bác?'), say('bep', 'Thiếu... ta là ai ấy nhỉ?', 'shock')),
+    close('naiha', say('guest-ba', 'MUỐN QUA CẦU THÌ MUA MỘT BÁT!')),
+  ] },
+  { title: '24. Sai một dòng', frames: [
+    frame('sinhtu', say('b', 'Sổ sinh tử đây à? Dày thật.'), say('quan2', 'Suỵt. Sổ đang ngủ.')),
+    frame('sinhtu', say('a', 'Tông Sư: thích ăn thóc, đẻ trứng đều.', 'shock'), say('ts', 'Đó là Tiểu Hoa mà!', 'angry')),
+    frame('sinhtu', say('ts', 'Vậy tuổi thọ của ta ghi ở đâu?', 'shock'), say('quan2', 'Trang gia cầm, dòng cuối.')),
+    close('sinhtu', say('quan2', 'SỔ KHÔNG BAO GIỜ SAI!')),
+  ] },
+  { title: '25. Bị cáo là nồi cơm', frames: [
+    frame('diemla', say('bep', 'Thưa quan, nó chỉ là cái nồi.', 'sad'), say('diem', 'Bị cáo có quyền im lặng.')),
+    frame('diemla', say('ts', 'Ngài giấu gì sau tay áo thế?'), say('diem', 'Tang vật. Ta đang... xem xét.')),
+    frame('diemla', say('a', 'Tang vật còn dính trên râu kìa.', 'shock'), say('diem', 'Xem xét phải kỹ chứ!')),
+    close('diemla', say('diem', 'TUYÊN ÁN: TỊCH THU CẢ NỒI!')),
+  ] },
+  { title: 'Đoạn kết phần bốn: Không ai nhớ công thức', frames: [
+    frame('diemla', say('bep', 'Ngồi xuống. Ăn nóng mới ngon.', 'happy'), say('diem', 'Ba ngàn năm rồi ta chưa nghỉ trưa.')),
+    frame('naiha', say('guest-ba', 'Dạy ta nấu cơm, ta dạy ông nấu canh.'), say('bep', 'Được! Vừa nấu vừa nếm nhé.', 'happy')),
+    frame('naiha', say('guest-ba', 'Bước một là gì ấy nhỉ?'), say('bep', 'Bà là ai ấy nhỉ?', 'shock')),
+    { ...frame('san', say('a', undefined, 'shock'), say('ts', 'Tối nay ai nấu cơm?', 'sad'), say('b', undefined, 'sad')), note: 'Từ đó Địa Phủ có giờ nghỉ trưa, còn ma thì ăn xong mới đi đầu thai. Hết, trừ khi có ai nhớ ra đoạn sau.' },
   ] },
 ]

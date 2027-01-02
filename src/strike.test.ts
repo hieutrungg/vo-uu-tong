@@ -13,6 +13,12 @@ test('mọi chiêu và mọi hệ đều có tiếng', () => {
   for (const e of Object.keys(ELEMENTS)) assert.ok(`hit-${e}` in SOUNDS, e)
 })
 
+test('Hồi xuân chữa một người vẫn là Hồi xuân', () => {
+  const hits = [{ type: 'heal' as const, target: 1, amount: 5, hp: 9, adv: 0 as const }]
+  assert.equal(moveOf({ round: 1, source: 0, kind: 'heal', hits }, 'y'), 'y-thuong')
+  assert.equal(moveOf({ round: 1, source: 0, kind: 'heal', ult: true, hits }, 'y'), 'y-tuyet')
+})
+
 test('nhận đúng chiêu từ diễn biến trận', () => {
   const seen = new Set<string>()
   const note = (events: ReturnType<typeof battle>['events'], who: Role[]) => {

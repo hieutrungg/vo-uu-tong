@@ -9,9 +9,9 @@ const need = [
   ...each(chars, c => [...MOODS, 'face'].map(m => `${c}-${m}`)),
   // Dáng cử động vẽ dần từng người, nhưng đã có thì phải đủ bộ.
   ...each(chars.filter(c => have.some(f => POSES.some(p => f === `${c}-${p}.webp`))), c => POSES.map(p => `${c}-${p}`)),
-  ...each([...each(Object.entries(MONSTERS), ([kind, els]) => els.map(e => `mon-${kind}-${e}`)), 'mon-golem-tho-boss', 'mon-golem2-tho-boss', 'mon-snake2-thuy-boss', 'mon-beast-hoa-boss'], m => [m, `${m}-hurt`]),
+  ...each([...each(Object.entries(MONSTERS), ([kind, els]) => els.map(e => `mon-${kind}-${e}`)), 'mon-golem-tho-boss', 'mon-golem2-tho-boss', 'mon-snake2-thuy-boss', 'mon-ghost2-kim-boss', 'mon-beast-hoa-boss', 'mon-crab-kim-boss', 'mon-snake-moc-boss', 'mon-bird-hoa-boss', 'mon-ghost-thuy-boss'], m => [m, `${m}-hurt`]),
   ...each(['hall', 'recruit', 'mine', 'field', 'alchemy', 'inn'], b => [1, 2, 3].map(t => `bld-${b}-${t}`)),
-  ...['san', 'dien', 'dem', 'nui', 'rung', 'suoi', 'lo', 'hang', 'kiem', 'dam', 'lua', 'cong', 'thap', 'thap2', 'thap3', 'kiep', 'phithang', 'chinh', 'ma', 'set', 'choquy', 'day', 'may', 'tiec', 'dai', 'quan', 'cho', 'kho', 'ren', 'sach', 'sung', 'hanhtrinh', 'hanhtrinh2', 'hanhtrinh3', 'ben', 'sanho', 'taudam', 'vumon', 'longcung', 'bimoc', 'bitho', 'bikim', 'bithuy', 'bihoa'].map(p => `bg-${p}`),
+  ...['san', 'dien', 'dem', 'nui', 'rung', 'suoi', 'lo', 'hang', 'kiem', 'dam', 'lua', 'cong', 'thap', 'thap2', 'thap3', 'kiep', 'kiep2', 'phithang', 'chinh', 'ma', 'set', 'choquy', 'day', 'may', 'tiec', 'daihoi', 'dai', 'quan', 'cho', 'kho', 'ren', 'sach', 'sung', 'hanhtrinh', 'hanhtrinh2', 'hanhtrinh3', 'hanhtrinh4', 'ben', 'sanho', 'taudam', 'vumon', 'longcung', 'vongxuyen', 'bingan', 'naiha', 'sinhtu', 'diemla', 'bimoc', 'bitho', 'bikim', 'bithuy', 'bihoa'].map(p => `bg-${p}`),
   ...each(Object.values(GRIDS), g => g.names), 'sea', 'paper',
 ].map(n => `${n}.webp`)
 const missing = need.filter(n => !have.includes(n)), extra = have.filter(n => !need.includes(n))

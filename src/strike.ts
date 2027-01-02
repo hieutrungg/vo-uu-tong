@@ -6,7 +6,5 @@ export function moveOf(e: BattleEvent, role: Role): `${Role}-${Exclude<MoveId, '
   if (e.title) return `${role}-phu`
   // Y Tu không có ai để hồi máu thì phóng phép như Pháp Tu.
   if (role === 'y' && e.kind === 'attack') return 'phap-thuong'
-  // shortcut: Hồi xuân chỉ chữa một người thì trông như Hồi máu; muốn phân biệt thì ghi mã chiêu vào BattleEvent.
-  if (e.kind === 'heal') return new Set(e.hits.map(h => h.target).filter(t => t !== e.source)).size > 1 ? `${role}-tuyet` : `${role}-thuong`
-  return e.kind === 'attack' ? `${role}-thuong` : `${role}-tuyet`
+  return e.kind === 'attack' || (e.kind === 'heal' && !e.ult) ? `${role}-thuong` : `${role}-tuyet`
 }

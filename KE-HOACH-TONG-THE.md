@@ -1,6 +1,6 @@
 # Kế hoạch tổng thể: âm thanh, chiêu thức, nội dung và tranh còn cần
 
-Ngày lập: 26/12/2026. Trạng thái: **chặng 1 và 2 đã xong. Chặng 5 xong phần luật, còn thiếu tranh. Các chặng khác chờ duyệt.**
+Ngày lập: 26/12/2026. Trạng thái: **cả bảy chặng đã xong phần code và tranh (02/01/2027). Chỉ còn chờ bạn nối Vercel để đưa lên mạng.** Hai tính năng làm thêm nằm ở chặng 8.
 
 Bản này nối sau `KE-HOACH-TIEP-THEO.md` (phần ba, Long Cung). Phần ba do hai phiên khác đang làm nên không nhắc lại ở đây.
 
@@ -53,7 +53,7 @@ Tất cả tổng hợp bằng code trong `src/audio.ts` như hiện nay, không
 
 **Đã xong 26/12/2026.** Codex vẽ hai tờ, đạt ngay lần đầu.
 
-**Còn một chỗ chưa phân biệt được:** Hồi xuân mà chỉ có một người bị thương thì trông và nghe như Hồi máu, vì diễn biến trận không ghi mã chiêu.
+Hồi xuân chữa một người cũng đã phân biệt được với Hồi máu: diễn biến trận ghi `ult` cho tuyệt kỹ.
 
 | Chiêu | Sẽ thấy |
 |---|---|
@@ -75,6 +75,8 @@ Yêu ma cùng vai thì dùng chung hiệu ứng. Bật giảm chuyển động t
 
 ## Chặng 3. Nhạc và tiếng ngoài trận
 
+**Đã xong 02/01/2027.** Chưa có tiếng chim theo giờ. Phần để chạy 10 phút xem bộ nhớ chưa đo.
+
 - **Bốn bài mới** trong `arrange()`: truyện (chậm, sáo dẫn), Phường Thị và Tiên Sạn (vui, gõ phách), độ kiếp (trống dồn, chiêng), đoạn kết (đủ bè).
 - **Nhạc trận đổi theo nơi:** cùng giai điệu, đổi nhạc cụ. Long Cung thêm chuông nước, Địa Phủ thêm cồng trầm.
 - **Tiếng nơi chốn:** thác khi phóng gần đảo có thác, lửa ở Luyện Khí Phong, chim chỉ kêu ban ngày.
@@ -82,6 +84,8 @@ Yêu ma cùng vai thì dùng chung hiệu ứng. Bật giảm chuyển động t
 - **Xong khi:** đổi qua lại sáu trang không bị chồng bài; để chạy 10 phút không tăng bộ nhớ.
 
 ## Chặng 4. Trùm riêng của tháp
+
+**Đã xong 02/01/2027.** Tỉ lệ thắng tầng 10, 20, 30, 40 trước là 33, 20, 11, 5 phần trăm, nay là 29, 25, 14, 10 phần trăm.
 
 Bốn trùm canh tầng 10, 20, 30, 40, từ tầng 50 thì xoay vòng. Chỉ số như trùm hiện nay, chỉ đổi tranh, tên và câu chào.
 
@@ -95,6 +99,8 @@ Bốn trùm canh tầng 10, 20, 30, 40, từ tầng 50 thì xoay vòng. Chỉ s�
 Mỗi trùm thêm một ảnh `-hurt`, cộng 8 ảnh. **Code:** `towerEnemies` trong `src/game.ts`, danh sách trong `scripts/check-art.mjs`.
 
 ## Chặng 5. Hai cảnh giới mới
+
+**Đã xong 02/01/2027**, gồm cả khí tượng, đồ bay và nền thiên kiếp. Cấp 21 tới vào khoảng giờ 29.
 
 Đây là chỗ đáng làm nhất cho người chơi lâu, vì hiện hết giờ thứ 14 là hết việc.
 
@@ -112,6 +118,8 @@ Mỗi trùm thêm một ảnh `-hurt`, cộng 8 ảnh. **Code:** `towerEnemies` 
 **Xong khi:** máy chơi 24 ván, thời gian tới ải 10, 15, 20 không đổi; đệ tử đầu tiên tới Đại Thừa đỉnh vào khoảng giờ 30 tới 40; ba đạo đều có đội dùng.
 
 ## Chặng 6. Phần bốn: Địa Phủ
+
+**Đã xong 02/01/2027.** Máy chơi 18 ván, mốc giữa: xong ải 20 ở phút 215, ải 25 ở phút 1422 (gần 24 giờ).
 
 **Truyện:** từ ngày bếp thêm một cái chum, mùi cơm bay xuống tận Hoàng Tuyền. Ma không chịu uống canh Mạnh Bà nữa, đòi ăn cơm Bếp Thúc rồi mới đi đầu thai. Địa Phủ tắc nghẽn, Diêm Vương gửi trát đòi người.
 
@@ -138,10 +146,19 @@ Mỗi trùm thêm một ảnh `-hurt`, cộng 8 ảnh. **Code:** `towerEnemies` 
 
 ## Chặng 7. Đưa lên điện thoại
 
+**Đã xong phần code 02/01/2027:** cài được từ trình duyệt, tải sẵn cả game để chơi khi mất mạng, sao lưu và nạp lại tông môn trong trang Cài đặt. Đã thử tắt máy chủ rồi mở lại bằng Chrome. Chưa thử trên điện thoại thật. Ảnh bìa (`og:image`) dùng đường dẫn tương đối, có tên miền thì đổi.
+
 - Cài được từ trình duyệt và chơi khi mất mạng.
 - Cần **bạn quyết**: có công khai không và đặt ở đâu. Phiên "Vercel hay Render cho game" đang xem phần đặt ở đâu.
 - Tranh đang nặng 44 MB. Chỉ nên tải trước tranh tông môn và ải kế tiếp, phần còn lại tải dần.
 - **Tranh (4):** biểu tượng ứng dụng 1024x1024, màn hình chờ dọc và ngang, ảnh bìa 1200x630.
+
+## Chặng 8. Làm thêm
+
+**Đã xong 02/01/2027.**
+
+- **Bia Công Đức** (`FEATS` trong `src/game.ts`): 16 mục, 47 bậc, phi thăng không mất. Chỉ thưởng linh thạch và linh thảo; thử thưởng thêm đan dược thì tới ải 20 nhanh gấp đôi.
+- **Đại Hội** (`meetBout`): mở sau ải 5, mỗi tuần một luật và một địa thế, năm vòng, thắng hết thì có cúp, một pháp bảo và ba nguyên liệu. Vừa qua ải thì vòng cuối thắng khoảng một nửa số trận, riêng luật "Cấm đỡ hộ" và các ải phần bốn khó hơn hẳn.
 
 ## Danh sách tranh cần vẽ
 

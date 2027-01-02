@@ -30,6 +30,7 @@ export const GRIDS = {
   doors: { cols: 3, size: 192, names: ['ruong', 'coquan', 'suoi'].map(n => `door-${n}`) },
   lands: { cols: 5, size: 128, names: ['rung', 'suoi', 'lua', 'hang', 'kiem', 'dam', 'cong', 'dem', 'kiep', 'thap'].map(n => `land-${n}`) },
   lands2: { cols: 1, size: 128, names: ['land-trieu'] },
+  lands3: { cols: 1, size: 128, names: ['land-quen'] },
   // Theo MOVES trong src/game.ts; thủ thế thì vai nào cũng giống nhau.
   moves: { cols: 4, size: 128, names: ['the-thuong', 'the-phu', 'the-tuyet', 'thu', 'kiem-thuong', 'kiem-phu', 'kiem-tuyet', 'phap-thuong', 'phap-phu', 'phap-tuyet', 'y-thuong', 'y-phu'].map(n => `move-${n}`) },
   moves2: { cols: 1, size: 128, names: ['move-y-tuyet'] },
@@ -39,17 +40,20 @@ export const GRIDS = {
   ...Object.fromEntries(['prop-lantern', 'prop-cloud'].map(n => [n, { cols: 1, size: 480, position: 'bottom', names: [n] }])),
   goods: { cols: 4, size: 160, names: ['pill', 'mat'].flatMap(k => ['kiep', 'the', 'doc', 'cuoc'].map(n => `${k}-${n}`)) },
   // Tiền cảnh trận đấu: hàng trên là cụm đất cho góc trái dưới, hàng dưới là hình rủ từ góc trái trên.
-  ...Object.fromEntries([['nui', 'rung', 'suoi', 'lo'], ['hang', 'kiem', 'dam', 'lua'], ['cong', 'dem', 'thap', 'kiep'], ['ma', 'phithang', 'chinh'], ['set', 'choquy', 'day'], ['may', 'tiec'], ['bimoc', 'bitho', 'bikim'], ['bithuy', 'bihoa'], ['ben', 'sanho', 'taudam'], ['vumon', 'longcung']].map((places, i) =>
+  ...Object.fromEntries([['nui', 'rung', 'suoi', 'lo'], ['hang', 'kiem', 'dam', 'lua'], ['cong', 'dem', 'thap', 'kiep'], ['ma', 'phithang', 'chinh'], ['set', 'choquy', 'day'], ['may', 'tiec'], ['bimoc', 'bitho', 'bikim'], ['bithuy', 'bihoa'], ['ben', 'sanho', 'taudam'], ['vumon', 'longcung'], ['vongxuyen', 'bingan', 'naiha'], ['sinhtu', 'diemla']].map((places, i) =>
     [`near${i + 1}`, { cols: places.length, size: 640, position: ['left bottom', 'left top'], names: ['near', 'ru'].flatMap(k => places.map(p => `${k}-${p}`)) }])),
   // Bệ đứng: mặt bệ ở trên, ảnh game đặt chân nhân vật lên đó.
   bases: { cols: 3, size: 400, position: 'top', names: ['0', '1', '2', '3', '4', 'ma'].map(n => `base-${n}`) },
   ornaments: { cols: 4, size: 400, names: ['thang', 'thua', 'sang', 'ruong', 'may', 'muc', 'tua', 'chieng'].map(n => `deco-${n}`) },
   critters: { cols: 4, size: 160, position: 'bottom', names: ['hac', 'hacbay', 'ga', 'meo', 'cho', 'ca', 'se', 'rua'].map(n => `pet-${n}`) },
+  feats: { cols: 4, size: 160, names: ['ai', 'sao', 'thap', 'canh', 'dong', 'lu', 'tri', 'can', 'bao', 'su', 'phap', 'sung', 'khien', 'ngheo', 'giau', 'nha'].map(n => `feat-${n}`) },
   tools: { cols: 4, size: 160, position: 'bottom', names: ['cuocchim', 'cuoc', 'quat', 'choi', 'gio', 'xo', 'quang', 'chieu'].map(n => `tool-${n}`) },
   spirits: { cols: 4, size: 320, position: 'bottom', names: ['ho', 'quy', 'phung', 'long', 'cao', 'tho', 'ke', 'lan'].map(n => `spirit-${n}`) },
-  // Khí tượng sau lưng theo cảnh giới lớn, từ Trúc Cơ (2) tới Hóa Thần (5), và đồ bay theo vai.
+  // Khí tượng sau lưng theo cảnh giới lớn, từ Trúc Cơ (2) tới Đại Thừa (7), và đồ bay theo vai.
   auras: { cols: 2, size: 512, names: [2, 3, 4, 5].map(n => `halo-${n}`) },
+  auras2: { cols: 2, size: 512, names: [6, 7].map(n => `halo-${n}`) },
   mounts: { cols: 2, size: 480, names: ['kiem', 'the', 'phap', 'y'].map(n => `mount-${n}`) },
+  mounts2: { cols: 2, size: 480, names: [6, 7].map(n => `mount-${n}`) },
   // Đảo bay: khung vuông lũy thừa của 2 thì WebGL mới tạo được bản thu nhỏ khi nhìn từ xa.
   'isle-hall': { cols: 1, size: 2048, names: ['isle-hall'] },
   'isle-home': { cols: 1, size: 2048, names: ['isle-home'] },
@@ -64,7 +68,7 @@ const TUNE = {
 }
 
 /** Tờ có đồ đỏ thẫm, sát màu nền hơn đồ đỏ thường. */
-const RED = /^(mon-(bird|snake|crab)2|near9|near10)/
+const RED = /^(mon-(bird|snake|crab)2|near9|near1\d)/
 
 /** Các vùng liền nhau (8 hướng) của những điểm thỏa điều kiện. */
 function regions(w, h, on) {

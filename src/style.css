@@ -51,6 +51,8 @@ nav em { position: absolute; top: -4px; right: -2px; min-width: 24px; padding: 0
 .btn { min-height: 44px; padding: 6px 16px; border: 2px solid var(--ink); border-radius: 12px 6px 14px 6px; background: #fffaf0; font-weight: 700; }
 .btn:hover { background: #fff; box-shadow: 0 2px 0 var(--ink); } .btn:active { translate: 0 1px; box-shadow: none; }
 .btn.main { background: #efa94f; } .btn.main:hover { background: #f7ba69; } .btn.on { background: var(--jade); color: #fff; } .btn.danger { color: var(--rust); border-color: var(--rust); }
+/* Ô chọn tệp trong suốt nằm trùm lên nhãn để bàn phím vẫn tới được. */
+label.btn { position: relative; display: inline-flex; align-items: center; cursor: pointer; } label.btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; } label.btn:focus-within { outline: 3px solid var(--jade); outline-offset: 2px; }
 .btn:disabled { background: #e2d9c6; color: #6d6456; border-color: #a99d87; cursor: not-allowed; box-shadow: none; } .btn:disabled .icon { opacity: .5; }
 /* Chưa đủ để làm: vẫn bấm được, bấm vào thì có hướng dẫn */
 .short { position: relative; border-style: dashed; } .btn.short { background: #ece2cd; border-color: #8d7f68; color: #5d5344; } .short::after { content: "Chưa đủ"; position: absolute; top: -10px; right: 6px; padding: 0 7px; border-radius: 8px; background: var(--rust); color: #fff; font: 700 11px/18px "Be Vietnam Pro", sans-serif; }

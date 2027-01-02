@@ -1,6 +1,6 @@
-import { muteLabel, play } from './audio.ts'
+import { muteLabel, overlay, play } from './audio.ts'
 import { SPEED_LINES, artUrl, discipleName, monsterName } from './art.ts'
-import { storyCast } from './game.ts'
+import { STAGES, chapterOf, storyCast } from './game.ts'
 import type { Disciple, State } from './game.ts'
 import { CHAPTERS, EXTRAS } from './story.ts'
 import type { Frame } from './story.ts'
@@ -16,7 +16,7 @@ export function playComic(chapter: number, s: State, lead?: Disciple): Promise<v
   const actor = ({ cast, close }: Frame, i: number) => {
     const { who, mood = 'calm' } = cast[i], n = cast.length
     const d = who === 'a' ? a : who === 'b' ? b : undefined, role = who === 'a' || who === 'b' ? 'bep' : who
-    const guest = role === 'guest-chinh' || role === 'guest-ma' || role === 'spirit-long', extra = guest ? undefined : EXTRAS[role], foe = !d && extra && 'kind' in extra ? extra : undefined
+    const guest = role === 'guest-chinh' || role === 'guest-ma' || role === 'guest-ba' || role === 'spirit-long', extra = guest ? undefined : EXTRAS[role], foe = !d && extra && 'kind' in extra ? extra : undefined
     const src = artUrl(guest ? role : foe ? monsterName(foe) : `${d ? discipleName(d) : `char-${role}`}-${mood}`)
     const flip = n > 1 && (foe ? i === 0 : i === n - 1)
     // Theo phần trăm khung; chân nằm ở 94% chiều cao ảnh, khung cận cảnh cho chân ra ngoài.
@@ -35,7 +35,7 @@ export function playComic(chapter: number, s: State, lead?: Disciple): Promise<v
   const next = box.querySelector<HTMLButtonElement>('[data-next]')!, panels = box.querySelectorAll<HTMLElement>('.frame')
   return new Promise(resolve => {
     // Không chờ riêng sự kiện close: trình duyệt hoãn nó khi trang đang bị che.
-    const end = () => { box.close(); resolve() }
+    const end = () => { box.close(); overlay(); resolve() }
     const advance = () => {
       if (shown === panels.length) { end(); return }
       panels[shown].hidden = false
@@ -51,7 +51,8 @@ export function playComic(chapter: number, s: State, lead?: Disciple): Promise<v
       else advance()
     }
     // Sự kiện close của chương trước có thể tới sau khi chương này đã mở.
-    box.onclose = () => { if (!box.open) resolve() }
+    box.onclose = () => { if (!box.open) { overlay(); resolve() } }
+    overlay(chapter && !STAGES.some((_, i) => chapterOf(i) === chapter) ? 'finale' : 'story')
     box.showModal()
     advance()
     next.focus()

@@ -219,10 +219,51 @@ export const BATTLE_MELODY = [
 const RIFF = { a: '6,,:.5 6,:.5 6,,:.5 3,:.5 6,,:.5 6,:.5 5,:.5 3,:.5', b: '5,,:.5 5,:.5 5,,:.5 2,:.5 5,,:.5 5,:.5 3,:.5 2,:.5', c: '3,,:.5 3,:.5 3,,:.5 6,:.5 3,,:.5 3,:.5 5,:.5 6,:.5' }
 export const BATTLE_RIFF = (['a', 'b', 'a', 'a', 'a', 'b', 'c', 'a'] as const).map(k => RIFF[k]).join(' | ')
 
-export type Track = 'sect' | 'battle' | 'boss'
-const BPM: Record<Track, number> = { sect: 66, battle: 132, boss: 146 }
+const chords = (keys: string) => keys.split(' ').map(k => ARP[k as keyof typeof ARP]).join(' | ')
+/** Truyện: sáo thủ thỉ. Phường Thị: đàn nhảy nhót. Độ kiếp: giai điệu trầm, chậm, chờ sét. */
+export const STORY_MELODY = "3:2 5:1 6:1 | 5:3 0:1 | 6:1 1':1 6:1 5:1 | 3:3 0:1 | 2:2 3:1 5:1 | 3:2 2:1 1:1 | 6,:1 1:1 2:1 3:1 | 1:3 0:1"
+export const STORY_ARP = chords('I V vi I ii I V I')
+export const MARKET_MELODY = "5:.5 5:.5 6:.5 5:.5 3:1 5:1 | 6:.5 1':.5 6:.5 5:.5 3:2 | 2:.5 3:.5 5:.5 3:.5 2:1 1:1 | 2:.5 3:.5 2:.5 1:.5 6,:2 | 1:.5 1:.5 2:.5 3:.5 5:1 3:1 | 5:.5 6:.5 1':.5 6:.5 5:2 | 3:.5 5:.5 3:.5 2:.5 1:1 2:1 | 1:3 0:1"
+export const MARKET_ARP = chords('I vi ii vi I V vi I')
+export const KIEP_MELODY = '6,:3 1:1 | 3:2 2:2 | 6,:3 5,:1 | 6,:4 | 6:2 5:1 3:1 | 2:2 3:2 | 5,:1 6,:1 1:1 2:1 | 6,:4'
+
+/** Trận ở Long Cung (bien) và Địa Phủ (am) cùng giai điệu, khác nhạc cụ. */
+type Mood = '' | '-bien' | '-am'
+export type Track = 'sect' | 'story' | 'market' | 'kiep' | 'finale' | `${'battle' | 'boss'}${Mood}`
+const BPM: Record<string, number> = { sect: 66, story: 72, market: 112, kiep: 88, finale: 76, battle: 132, boss: 146 }
+const bpm = (track: Track) => BPM[track.split('-')[0]]
 /** Các nốt của một lượt; mỗi lượt đổi nhạc cụ để nghe lâu không chán. */
 export function arrange(track: Track, pass: number): { beats: number; notes: Note[] } {
+  const done = (beats: number, notes: Note[]) => ({ beats, notes: notes.sort((a, b) => a.at - b.at) })
+  const bars = (n: number, pattern: string, inst: Instrument, midi: number, vel: number) => Array.from({ length: n }, (_, bar) => later(beat(pattern, inst, midi, vel), bar * 4)).flat()
+  if (track === 'story') return done(32, [
+    ...read(STORY_ARP, 'zheng', 0.3),
+    ...read(STORY_MELODY, pass % 2 ? 'zheng' : 'flute', 0.75),
+    ...[0, 16].map((at): Note => ({ at, inst: 'bell', midi: 50, len: 4, vel: 0.3 })),
+  ])
+  if (track === 'market') return done(32, [
+    ...read(MARKET_ARP, 'zheng', 0.35),
+    ...read(MARKET_MELODY, pass % 2 ? 'flute' : 'zheng', 0.8, pass % 2 ? 12 : 0),
+    ...bars(8, 'D.d.D.ddD.d.D.d.', 'wood', 79, 0.6),
+    ...bars(8, '....D.......D...', 'drum', 50, 0.3),
+    ...[12, 28].map((at): Note => ({ at, inst: 'chime', midi: 86, len: 1, vel: 0.6 })),
+  ])
+  if (track === 'kiep') return done(32, [
+    ...read(KIEP_MELODY, 'zheng', 0.7, -3),
+    ...(pass % 2 ? read(KIEP_MELODY, 'flute', 0.6, 9) : []),
+    ...[0, 1, 2, 3].flatMap(k => bars(1, ['D.......D.......', 'D...d...D...d...', 'D.d.D.d.D.d.D.d.', 'DdddDdddDdddDddd'][k], 'drum', 33, 0.75).flatMap(n => [n, { ...n, at: n.at + 16 }]).map(n => ({ ...n, at: n.at + k * 4 }))),
+    ...[0, 16].map((at): Note => ({ at, inst: 'gong', midi: 43, len: 4, vel: 0.5 })),
+    { at: 14 + (pass % 3) * 4, inst: 'thunder', midi: 45, len: 2, vel: 0.35 },
+  ])
+  if (track === 'finale') return done(64, [
+    ...read(SECT_ARP, 'zheng', 0.45),
+    ...read(SECT_MELODY, 'zheng', 0.75),
+    ...read(SECT_MELODY, 'flute', 0.8, pass % 2 ? 0 : 12),
+    ...bars(16, 'D.......d...d...', 'drum', 38, 0.45),
+    ...[0, 16, 32, 48].map((at): Note => ({ at, inst: 'bell', midi: 50, len: 4, vel: 0.5 })),
+    ...[0, 32].map((at): Note => ({ at, inst: 'gong', midi: 50, len: 4, vel: 0.35 })),
+    ...sweep(63, -5, 11, 0.09, 0.45),
+  ])
   if (track === 'sect') {
     const lead = pass % 3
     const notes = [
@@ -235,7 +276,7 @@ export function arrange(track: Track, pass: number): { beats: number; notes: Not
     ]
     return { beats: 64, notes: notes.sort((a, b) => a.at - b.at) }
   }
-  const shift = track === 'boss' ? -3 : 0, lead = pass % 2
+  const boss = track.startsWith('boss'), shift = boss ? -3 : 0, lead = pass % 2
   const notes = [
     ...read(BATTLE_RIFF, 'zheng', 0.42, shift),
     ...read(BATTLE_MELODY, 'zheng', lead ? 0.45 : 0.75, shift),
@@ -244,7 +285,9 @@ export function arrange(track: Track, pass: number): { beats: number; notes: Not
       ...later(beat(bar % 4 === 3 ? 'D..dD..dD.ddDddd' : 'D..d..D.d.D...d.', 'drum', 36, 0.75), bar * 4),
       ...later(beat('....D.......D..d', 'wood', 79, 0.6), bar * 4),
     ]).flat(),
-    ...(track === 'boss' || !lead ? [{ at: 0, inst: 'gong', midi: 48 + shift, len: 4, vel: 0.5 } satisfies Note] : []),
+    ...(boss || !lead ? [{ at: 0, inst: 'gong', midi: 48 + shift, len: 4, vel: 0.5 } satisfies Note] : []),
+    ...(track.endsWith('-bien') ? [0, 1, 2, 3, 4, 5, 6, 7].flatMap(bar => [hit(bar * 4 + 1.5, 'chime', 86 + shift, 0.5), hit(bar * 4 + 3.5, 'water', 62 + (bar % 3) * 3, 0.3)]) : []),
+    ...(track.endsWith('-am') ? [0, 1, 2, 3].flatMap(k => [hit(k * 8, 'gong', 38 + shift, 0.6), hit(k * 8 + 6, 'bell', 50 + shift, 0.35)]) : []),
   ]
   return { beats: 32, notes: notes.sort((a, b) => a.at - b.at) }
 }
@@ -303,11 +346,13 @@ export const SOUNDS: Record<Sound, Note[]> = SFX
 const KEY = 'vo-uu-tong-am-thanh'
 /** Mức chung, chọn để mở hết cỡ cũng không vỡ tiếng. */
 export const LEVEL = 0.95
-export const prefs = { music: 0.7, sfx: 0.85, mute: false }
-let ctx: AudioContext | undefined, buses: Record<'music' | 'sfx' | 'master', GainNode>
+export const prefs = { music: 0.7, sfx: 0.85, place: 0.5, mute: false }
+let ctx: AudioContext | undefined, buses: Record<'music' | 'sfx' | 'place' | 'master', GainNode>
 const buffers = new Map<string, AudioBuffer>()
-let wanted: Track | undefined, song: { track: Track; out: GainNode; start: number; pass: number; i: number; beats: number; notes: Note[] } | undefined
+let wanted: Track = 'sect', over: Track | undefined, song: { track: Track; out: GainNode; start: number; pass: number; i: number; beats: number; notes: Note[] } | undefined
 const lastPlayed = new Map<Sound, number>()
+/** Chỗ bài tông môn đang dở, để mở Phường Thị một lát rồi quay lại thì nghe tiếp chứ không nghe lại từ đầu. */
+let rest = { pass: 0, i: 0 }
 
 /** Dựng dây nối âm thanh; tách riêng để kiểm tra được bằng OfflineAudioContext. */
 export function wire(c: BaseAudioContext): typeof buses {
@@ -326,7 +371,7 @@ export function wire(c: BaseAudioContext): typeof buses {
   }
   hall.buffer = echo
   hall.connect(master)
-  const out = { master, music: gain(master), sfx: gain(master) }
+  const out = { master, music: gain(master), sfx: gain(master), place: gain(master) }
   for (const [bus, amount] of [[out.music, 0.5], [out.sfx, 0.22]] as const) { const send = gain(hall); send.gain.value = amount; bus.connect(send) }
   return out
 }
@@ -355,6 +400,7 @@ function applyVolume() {
   if (!ctx) return
   buses.music.gain.setTargetAtTime(prefs.music ** 1.5, ctx.currentTime, 0.03)
   buses.sfx.gain.setTargetAtTime(prefs.sfx ** 1.5, ctx.currentTime, 0.03)
+  buses.place.gain.setTargetAtTime(prefs.place ** 1.5, ctx.currentTime, 0.03)
   buses.master.gain.setTargetAtTime(prefs.mute ? 0 : LEVEL, ctx.currentTime, 0.03)
 }
 export function setPrefs(change: Partial<typeof prefs>) {
@@ -369,22 +415,19 @@ function showMute() {
 
 function pump() {
   if (ctx?.state !== 'running') return
-  const now = ctx.currentTime
-  if (song?.track !== wanted) {
+  const now = ctx.currentTime, next = over ?? wanted
+  if (song?.track !== next) {
     if (song) {
       const old = song.out
+      if (song.track === 'sect') rest = song
       old.gain.setTargetAtTime(0, now, 0.35)
       setTimeout(() => old.disconnect(), 3000)
     }
-    song = undefined
-    if (wanted) {
-      const out = ctx.createGain()
-      out.connect(buses.music)
-      song = { track: wanted, out, start: now + 0.25, pass: 0, i: 0, ...arrange(wanted, 0) }
-    }
+    const out = ctx.createGain(), { pass, i } = next === 'sect' ? rest : { pass: 0, i: 0 }, part = arrange(next, pass)
+    out.connect(buses.music)
+    song = { track: next, out, start: now + 0.25 - (part.notes[i]?.at ?? 0) * (60 / bpm(next)), pass, i, ...part }
   }
-  if (!song) return
-  const spb = 60 / BPM[song.track]
+  const spb = 60 / bpm(song.track)
   for (;;) {
     if (song.i >= song.notes.length) {
       if (now + 0.5 < song.start + song.beats * spb) return
@@ -401,6 +444,44 @@ function pump() {
 }
 
 export function music(track: Track) { wanted = track; pump() }
+/** Nhạc riêng của một trang hay một chương truyện, đè lên nhạc nền. Gọi không kèm bài thì trả lại nhạc nền. */
+export function overlay(track?: Track) { over = track; pump() }
+
+// ---------- Tiếng nơi chốn ----------
+const PLACES = {
+  water: () => band(blank(5), p => 900 + 250 * Math.sin(TAU * 3 * p), 1.1, 71),
+  fire: () => crackle(5, () => 420, 14, 0),
+}
+export type Place = keyof typeof PLACES
+/** Đoạn lặp được: hòa phần đuôi vào phần đầu để chỗ nối không nghe thấy. */
+export function loop(place: Place): Float32Array {
+  const o = PLACES[place](), n = RATE, body = o.slice(n)
+  for (let i = 0; i < n; i++) { const k = i / n; body[body.length - n + i] = body[body.length - n + i] * Math.sqrt(1 - k) + o[i] * Math.sqrt(k) }
+  let peak = 1e-6
+  for (const v of body) peak = Math.max(peak, Math.abs(v))
+  return body.map(v => v / peak)
+}
+const places = new Map<Place, GainNode>()
+/** Đứng gần thác hay lò lửa bao nhiêu thì nghe rõ bấy nhiêu, từ 0 tới 1. */
+export function near(levels: Record<Place, number>) {
+  if (ctx?.state !== 'running') return
+  for (const place of Object.keys(levels) as Place[]) {
+    let g = places.get(place)
+    if (!g) {
+      if (!levels[place]) continue
+      const data = loop(place), src = ctx.createBufferSource()
+      src.buffer = ctx.createBuffer(1, data.length, RATE)
+      src.buffer.getChannelData(0).set(data)
+      src.loop = true
+      g = ctx.createGain()
+      g.gain.value = 0
+      src.connect(g).connect(buses.place)
+      src.start()
+      places.set(place, g)
+    }
+    g.gain.setTargetAtTime(levels[place] * (place === 'water' ? 0.16 : 0.3), ctx.currentTime, 0.4)
+  }
+}
 export function play(name: Sound) {
   if (ctx?.state !== 'running' || prefs.mute || !prefs.sfx) return
   const now = ctx.currentTime

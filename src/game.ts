@@ -22,7 +22,7 @@ export type ArtId = 'thanhmoc' | 'khovinh' | 'hanbang' | 'liethoa' | 'banthach' 
 export type SpiritKind = 'ho' | 'quy' | 'phung' | 'long' | 'cao' | 'tho' | 'ke' | 'lan'
 export type Side = 'chinh' | 'ma'
 export type Ware = 'ore' | 'herb' | 'pill'
-export type LandId = 'rung' | 'suoi' | 'lua' | 'hang' | 'kiem' | 'dam' | 'cong' | 'dem' | 'kiep' | 'thap' | 'trieu'
+export type LandId = 'rung' | 'suoi' | 'lua' | 'hang' | 'kiem' | 'dam' | 'cong' | 'dem' | 'kiep' | 'thap' | 'trieu' | 'quen'
 export type DoorId = 'ruong' | 'thu' | 'coquan' | 'suoi'
 export type BoonId = 'phucdia' | 'truyenthua' | 'chienhon'
 /** Nơi yêu ma kéo tới phá */
@@ -56,6 +56,10 @@ export interface Disciple {
   /** Đạo đã chọn khi lên Đại Thừa; đi theo cảnh giới nên truyền công thì sang người nhận */
   dao: DaoId | null
 }
+export type FeatId = 'ai' | 'sao' | 'thap' | 'canh' | 'dong' | 'lu' | 'tri' | 'can' | 'bao' | 'su' | 'phap' | 'sung' | 'khien' | 'ngheo' | 'giau' | 'nha'
+export type RuleId = 'ba' | 'khongy' | 'khongthe' | 'nguhanh' | 'bonvai'
+/** Đại Hội: week là số tuần tính từ thứ Hai theo giờ máy, won là số vòng đã thắng tuần này, cups là số kỳ vô địch. */
+export interface Meet { week: number; won: number; cups: number }
 export type DaoId = 'cong' | 'thu' | 'tam'
 export interface Artifact { id: number; kind: ArtifactKind; rarity: number; plus: number }
 export interface Weapon { id: number; kind: WeaponKind; rarity: number; plus: number }
@@ -139,6 +143,9 @@ export interface State {
   /** Nơi đang sửa vì bị yêu ma phá, và số giây còn lại */
   broken: Partial<Record<Target, number>>
   daily: Daily
+  /** Số bậc đã nhận thưởng trên Bia Công Đức; giữ qua các đời phi thăng */
+  feats: Partial<Record<FeatId, number>>
+  meet: Meet
   nextId: number
   log: LogEntry[]
   /** Giây còn lại tới sự kiện nhật ký kế tiếp */
@@ -313,16 +320,24 @@ export const STAGES: Stage[] = [
   { name: 'Tàu Đắm', story: 'Kho báu có người canh. Trong kho toàn hóa đơn.', level: 14.4, land: 'hang', enemies: [['crab', 'the', 'kim'], ['snake', 'kiem', 'kim'], ['snake', 'kiem', 'tho'], ['snake', 'phap', 'kim'], ['snake', 'y', 'tho']] },
   { name: 'Vũ Môn', story: 'Cá chép xếp hàng đợi hóa rồng. Số đang gọi: 9981.', level: 14.5, land: 'kiep', enemies: [['bird', 'the', 'moc'], ['crab', 'the', 'tho'], ['bird', 'kiem', 'thuy'], ['snake', 'phap', 'hoa'], ['snake', 'phap', 'thuy']] },
   { name: 'Long Cung', story: 'Long Vương đòi con. Con thì lại gọi con gà là mẹ.', level: 14.5, boss: 'Đông Hải Long Vương', land: 'trieu', enemies: [['snake', 'the', 'thuy'], ['crab', 'the', 'kim'], ['bird', 'kiem', 'thuy'], ['snake', 'phap', 'moc'], ['snake', 'y', 'thuy']] },
+  // Từ đây là phần bốn: nồi cơm ra tòa
+  { name: 'Bến Vong Xuyên', story: 'Chỉ bán vé một chiều. Xưa nay chưa ai đòi về.', level: 17.4, land: 'trieu', enemies: [['ghost', 'the', 'thuy'], ['snake', 'the', 'moc'], ['ghost', 'kiem', 'kim'], ['ghost', 'phap', 'thuy'], ['ghost', 'y', 'moc']] },
+  { name: 'Đồi Bỉ Ngạn', story: 'Ma trải chiếu kín cả đồi, chờ cơm từ hôm qua.', level: 18.5, land: 'dem', enemies: [['golem', 'the', 'hoa'], ['ghost', 'kiem', 'hoa'], ['ghost', 'kiem', 'tho'], ['ghost', 'phap', 'hoa'], ['ghost', 'phap', 'moc']] },
+  { name: 'Cầu Nại Hà', story: 'Canh ế cả nồi. Muốn qua cầu thì mua giúp một bát.', level: 18.7, land: 'quen', enemies: [['golem', 'the', 'thuy'], ['ghost', 'the', 'moc'], ['bird', 'kiem', 'thuy'], ['ghost', 'phap', 'thuy'], ['ghost', 'phap', 'tho']] },
+  { name: 'Thư Khố Sinh Tử', story: 'Sổ sinh tử không bao giờ sai. Người chép thì có.', level: 19, land: 'thap', enemies: [['golem', 'the', 'kim'], ['golem', 'the', 'tho'], ['snake', 'kiem', 'kim'], ['ghost', 'phap', 'kim'], ['ghost', 'phap', 'tho']] },
+  { name: 'Điện Diêm La', story: 'Bị cáo là một nồi cơm. Quan tòa thì đang đói.', level: 19.6, boss: 'Diêm Vương', land: 'quen', enemies: [['ghost', 'the', 'kim'], ['golem', 'the', 'hoa'], ['ghost', 'kiem', 'hoa'], ['ghost', 'phap', 'moc'], ['ghost', 'y', 'thuy']] },
 ]
 /** Số ải của phần một: đủ chừng này thì có đoạn kết và được phi thăng. */
 export const CORE = 10
 /** Số ải tới hết phần hai. */
 export const PART2 = 15
+/** Số ải tới hết phần ba. */
+export const PART3 = 20
 /** Hết bí kíp để tặng thì các ải phần hai tặng pháp bảo có phẩm chất này. */
 export const stageGift = (index: number) => (index < CORE ? null : index < CORE + 2 ? 3 : 4)
 
 /** Địa thế tác động lên cả hai phe như nhau. */
-const DIM = 0.7, SPRING = 1.5, HEAT = 0.03, ECHO = 2, SHARP = 1.25, FOG = 4, BLOOD = 1.25, BOLT = 0.1, SEAL = 0.6, TIDE = 1.2
+const DIM = 0.7, SPRING = 1.5, HEAT = 0.03, ECHO = 2, SHARP = 1.25, FOG = 4, BROTH = 3, BLOOD = 1.25, BOLT = 0.1, SEAL = 0.6, TIDE = 1.2
 export const LANDS: Record<LandId, { name: string; desc: string }> = {
   rung: { name: 'Rừng rậm', desc: 'Cây che chắn, đòn đánh cả đội yếu đi 30%.' },
   suoi: { name: 'Linh tuyền', desc: 'Mọi lượt hồi máu mạnh thêm 50%.' },
@@ -335,6 +350,7 @@ export const LANDS: Record<LandId, { name: string; desc: string }> = {
   kiep: { name: 'Lôi vân', desc: 'Cuối mỗi hiệp, sét đánh người còn nhiều máu nhất mỗi bên, mất 10% máu. Sét không làm ai gục.' },
   thap: { name: 'Bùa trấn', desc: 'Bùa dán khắp nơi, mọi lượt hồi máu yếu đi 40%.' },
   trieu: { name: 'Thủy triều', desc: 'Hiệp lẻ triều lên, đòn của Pháp Tu và Y Tu mạnh thêm 20%. Hiệp chẵn triều rút, tới lượt Kiếm Tu và Thể Tu.' },
+  quen: { name: 'Canh quên', desc: 'Cứ 3 hiệp một lần, ai cũng quên sạch: độc, khiêu khích và vận chiêu đều biến mất.' },
 }
 /** Sân khiêu chiến và địa thế trong tháp chọn theo số thứ tự ở đây. Thêm bớt thì chiến thư cũ đổi sân. */
 export const COURTS: LandId[] = ['rung', 'suoi', 'lua', 'hang', 'kiem', 'dam', 'cong', 'dem', 'kiep', 'thap']
@@ -366,7 +382,7 @@ export function newGame(now: number, r: Rng = Math.random): State {
     buildings: { hall: 1, field: 1, mine: 1, alchemy: 1, recruit: 1, inn: 1 },
     disciples: [], team: [null, null, null, null, null], formation: null, candidates: [], artifacts: [], weapons: [], spirits: [], seen: [], manual: false,
     stage: 0, stars: [], tower: 0, trips: [], bonds: {}, couples: [], cases: [], heard: [], nextCase: 120,
-    mats: noElixirs(), elixirs: noElixirs(), antidote: false, orders: [], nextGuest: 30, market: null, fame: 0, side: null, ancestors: [], sect: 'Vô Ưu Tông', duels: [], siege: null, nextSiege: 600, broken: {}, daily: newDaily(now), nextId: 1, log: [], nextEvent: 20,
+    mats: noElixirs(), elixirs: noElixirs(), antidote: false, orders: [], nextGuest: 30, market: null, fame: 0, side: null, ancestors: [], sect: 'Vô Ưu Tông', duels: [], siege: null, nextSiege: 600, broken: {}, daily: newDaily(now), feats: {}, meet: { week: weekOf(now), won: 0, cups: 0 }, nextId: 1, log: [], nextEvent: 20,
   }
   s.disciples = (['the', 'kiem', 'y'] as Role[]).map(role => makeDisciple(s, r, 0, role))
   s.team = autoTeam(s)
@@ -655,8 +671,10 @@ export const rates = (s: State, span = 1) => ({
   stone: 0.6 * effort(s, 'mine', span), ore: 0.3 * effort(s, 'mine', span),
   herb: 0.5 * effort(s, 'field', span), pill: 0.15 * effort(s, 'alchemy', span),
 })
+/** Từ cuối Nguyên Anh, một giây tu luyện đáng giá bằng một phần cố định của cấp, không thì ngồi cả năm cũng không lên nổi. */
+const RETREAT = 40 * 3600
 /** Tu vi mỗi giây khi rảnh; đang làm việc chỉ được 1/5. Đạo lữ cùng rảnh ở nhà thì tu chung. */
-export const learnRate = (s: State, d: Disciple) => (d.job ? 0.2 : 1) * RARITIES[d.rarity].mult * nature(d, 'learn') * boon(s, 'truyenthua') * (together(s, d) ? 1 + DUET : 1)
+export const learnRate = (s: State, d: Disciple) => Math.max(1, expNeed(d.level) / RETREAT) * (d.job ? 0.2 : 1) * RARITIES[d.rarity].mult * nature(d, 'learn') * boon(s, 'truyenthua') * (together(s, d) ? 1 + DUET : 1)
 
 function gainExp(d: Disciple, amount: number) {
   d.exp = d.level >= MAX_LEVEL ? 0 : Math.min(expNeed(d.level), d.exp + amount)
@@ -667,6 +685,7 @@ export function tick(s: State, now: number, r: Rng = Math.random): TickReport {
   const seconds = Math.min(OFFLINE_CAP, Math.max(0, (now - s.last) / 1000))
   s.last = now
   if (s.daily.day !== newDaily(now).day) s.daily = newDaily(now)
+  if (s.meet.week !== weekOf(now)) s.meet = { ...s.meet, week: weekOf(now), won: 0 }
   const before = { stone: s.stone, ore: s.ore, herb: s.herb, pill: s.pill }
   const q = rates(s, Math.max(1, seconds))
   s.stone += q.stone * seconds
@@ -1263,14 +1282,15 @@ function match(d: Disciple, foes: Fighter[]): number {
   return power(combatStats(d)) * (1 + 0.15 * edge)
 }
 /** Đội cơ bản dễ dùng: một người đỡ, một người hồi máu, còn lại ưu tiên sát thương. Muốn tối ưu thì tự xếp. */
-export function autoTeam(s: State, foes: Fighter[] = []): (number | null)[] {
+export function autoTeam(s: State, foes: Fighter[] = [], join: Rule['join'] = () => true): (number | null)[] {
   const order: Role[] = ['the', 'kiem', 'phap', 'y'], best: Disciple[] = []
   const pool = s.disciples.filter(d => !isAway(s, d.id)).sort((a, b) => match(b, foes) - match(a, foes))
   for (const roles of [['the'], ['y'], ['kiem', 'phap'], ['kiem', 'phap'], ['kiem', 'phap']] as Role[][]) {
-    if (!pool.length) break
-    const want = pool.find(d => roles.includes(d.role))
+    const free = pool.filter(d => join(best, d))
+    if (!free.length) break
+    const want = free.find(d => roles.includes(d.role))
     // Đúng vai mà yếu hơn hẳn thì nhường người mạnh nhất còn lại.
-    const d = want && match(want, foes) >= 0.5 * match(pool[0], foes) ? want : pool[0]
+    const d = want && match(want, foes) >= 0.5 * match(free[0], foes) ? want : free[0]
     best.push(d)
     pool.splice(pool.indexOf(d), 1)
   }
@@ -1314,7 +1334,7 @@ export const advantage = (a: Element, b: Element): -1 | 0 | 1 =>
 export const counter = (e: Element) => keys(ELEMENTS).find(k => ELEMENTS[k].beats === e)!
 
 export interface Hit { type: 'damage' | 'heal' | 'reflect' | 'cover' | 'poison'; target: number; amount: number; hp: number; adv: -1 | 0 | 1; /** Vừa trúng độc, vừa chặn được độc, hoặc vừa được giải độc */ status?: 'poisoned' | 'warded' | 'cured' }
-export interface BattleEvent { round: number; source: number; /** Tên chiêu phụ người chơi chọn */ title?: string; kind: 'attack' | 'skill' | 'heal' | 'guard' | 'stun' | 'poison' | 'charge' | 'burst' | 'rage' | 'brace' | 'land'; hits: Hit[] }
+export interface BattleEvent { round: number; source: number; /** Tên chiêu phụ người chơi chọn */ title?: string; /** Tuyệt kỹ: Hồi xuân khi chỉ một người bị thương vẫn khác Hồi máu */ ult?: true; kind: 'attack' | 'skill' | 'heal' | 'guard' | 'stun' | 'poison' | 'charge' | 'burst' | 'rage' | 'brace' | 'land'; hits: Hit[] }
 /** Chiêu người chơi chọn được khi tự điều khiển: đòn thường, chiêu phụ, tuyệt kỹ, thủ thế. */
 export type MoveId = 'thuong' | 'phu' | 'tuyet' | 'thu'
 export interface Command { move: MoveId; target?: number }
@@ -1363,6 +1383,11 @@ export function* fight(ours: (Fighter | null)[], theirs: (Fighter | null)[], r: 
         else u.poison = POISON_TURNS
         return { type: 'poison', target: u.pos, amount: 0, hp: u.hp, adv: 0, status: warded ? 'warded' : 'poisoned' }
       }) })
+    }
+    if (land === 'quen' && round % BROTH === 0) {
+      const lost = units.filter(u => u.hp > 0 && (u.poison || u.guard || u.charging))
+      for (const u of lost) { u.poison = 0; u.guard = u.charging = false }
+      if (lost.length) events.push({ round, source: -1, kind: 'land', hits: lost.map(u => ({ type: 'poison', target: u.pos, amount: 0, hp: u.hp, adv: 0, status: 'cured' })) })
     }
     for (const u of [...units].sort((a, b) => (b.f.spd - a.f.spd) * (land === 'cong' ? -1 : 1))) {
       if (u.hp <= 0) continue
@@ -1459,7 +1484,7 @@ export function* fight(ours: (Fighter | null)[], theirs: (Fighter | null)[], r: 
           u.hp = Math.max(0, u.hp - returned)
           hits.push({ type: 'reflect', target: u.pos, amount: returned, hp: u.hp, adv: 0 })
         }
-        events.push({ round, source: u.pos, kind, hits: [...before, ...hits], ...(order?.move === 'phu' && { title: MOVES[u.f.role].phu.name }) })
+        events.push({ round, source: u.pos, kind, hits: [...before, ...hits], ...(skill && { ult: true }), ...(order?.move === 'phu' && { title: MOVES[u.f.role].phu.name }) })
       }
       const hurt = allies.filter(a => a.hp < a.f.hp)
       // Chỗ ngắm của người chơi; chiêu phụ và thủ thế chỉ có khi có lệnh.
@@ -1507,7 +1532,8 @@ export function* fight(ours: (Fighter | null)[], theirs: (Fighter | null)[], r: 
   return { win: alive(0).length > 0 && !alive(1).length, events, rounds: round, fallen: units.filter(u => u.side === 0 && u.hp <= 0).length, size: units.filter(u => u.side === 0).length }
 }
 
-export const stageReward = (index: number) => ({ stone: Math.round(80 * 1.6 ** index), ore: Math.round(40 * 1.6 ** index), exp: Math.round(40 * 1.7 ** index) })
+/** Từ phần bốn tu vi thưởng tăng chậm lại, không thì một mạch năm ải là vọt lên Đại Thừa. */
+export const stageReward = (index: number) => ({ stone: Math.round(80 * 1.6 ** index), ore: Math.round(40 * 1.6 ** index), exp: Math.round(40 * 1.7 ** Math.min(index, PART3 - 1) * 1.25 ** Math.max(0, index - PART3 + 1)) })
 
 /** Ba sao của mỗi ải; vượt ải là có sao đầu, hai sao sau có thể lấy ở những lần đánh khác nhau. */
 export const FAST = 8
@@ -1515,7 +1541,7 @@ export const STARS = ['Vượt ải', 'Không ai gục', `Thắng trong ${FAST} 
 const starsOf = (x: BattleResult) => (x.win ? 1 : 0) | (x.win && !x.fallen ? 2 : 0) | (x.win && x.rounds <= FAST ? 4 : 0)
 export const starCount = (s: State) => s.stars.reduce((n, m) => n + (m & 1) + ((m >> 1) & 1) + (m >> 2), 0)
 /** Mốc sao tặng pháp bảo: số sao và phẩm chất. Chỉ trao lúc vừa vượt mốc, nên mốc mới phải cao hơn số sao tối đa của bản trước. */
-export const STAR_GIFTS: [need: number, rarity: number][] = [[10, 2], [20, 3], [30, 4], [40, 4], [50, 4]]
+export const STAR_GIFTS: [need: number, rarity: number][] = [[10, 2], [20, 3], [30, 4], [40, 4], [50, 4], [65, 4]]
 export const starReward = (index: number) => { const w = stageReward(index); return { stone: Math.round(w.stone / 2), ore: Math.round(w.ore / 2) } }
 
 export interface Fought { error: Result; result?: BattleResult; index: number; /** Lần đầu vượt ải này */ first?: boolean; /** Các sao mới, cùng kiểu với State.stars */ gained?: number; /** Phẩm chất pháp bảo tặng khi chạm mốc sao */ gift?: number; /** Những người giữ đảo và nguyên liệu hiếm thu được */ crew?: (number | null)[]; mats?: ElixirId[] }
@@ -1574,10 +1600,17 @@ function settleStage(s: State, r: Rng, index: number, first: boolean, result: Ba
 // ---------- Tháp Trấn Yêu ----------
 export const TOWER_STAGE = 3
 const towerLevel = (floor: number) => 3 + 0.2 * floor
+/** Bốn trùm riêng của tháp, canh tầng 10, 20, 30, 40 rồi xoay vòng. */
+export const TOWER_BOSSES: Stage[] = [
+  { name: 'Cua Tướng Quân', boss: 'Cua Tướng Quân', story: 'Xông thẳng vào đây! À không, đi ngang thôi.', level: 0, enemies: [['crab', 'the', 'kim'], ['golem', 'the', 'thuy'], ['crab', 'kiem', 'thuy'], ['ghost', 'phap', 'hoa'], ['ghost', 'y', 'moc']] },
+  { name: 'Xà Hậu', boss: 'Xà Hậu', story: 'Quỳ xuống. Bổn cung không có chân nên khỏi phải đáp lễ.', level: 0, enemies: [['snake', 'phap', 'moc'], ['golem', 'the', 'tho'], ['snake', 'the', 'thuy'], ['snake', 'kiem', 'kim'], ['ghost', 'y', 'hoa']] },
+  { name: 'Ưng Đế', boss: 'Ưng Đế', story: 'Trẫm bay được, chỉ là hôm nay mặc áo nặng.', level: 0, enemies: [['bird', 'kiem', 'hoa'], ['golem', 'the', 'kim'], ['bird', 'the', 'moc'], ['bird', 'kiem', 'thuy'], ['ghost', 'y', 'tho']] },
+  { name: 'Oán Linh Thư Lại', boss: 'Oán Linh Thư Lại', story: 'Đánh nhanh giùm, ta còn ba trăm năm sổ sách chưa ghi.', level: 0, enemies: [['ghost', 'phap', 'thuy'], ['golem', 'the', 'hoa'], ['beast', 'the', 'tho'], ['ghost', 'kiem', 'kim'], ['ghost', 'y', 'moc']] },
+]
 /** Cứ 5 tầng có một thủ lĩnh; bốn tầng thường mượn đội hình đủ năm yêu ma của ải 6 tới ải 9. */
-const towerStage = (floor: number): Stage => floor % 5 < 4 ? STAGES[5 + (floor % 5)] : floor % 10 === 9 ? STAGES[9]
+export const towerStage = (floor: number): Stage => floor % 5 < 4 ? STAGES[5 + (floor % 5)] : floor % 10 === 9 ? TOWER_BOSSES[Math.floor(floor / 10) % TOWER_BOSSES.length]
   : { ...STAGES[4], enemies: [...STAGES[4].enemies, ...STAGES[5].enemies.slice(3)] } // Thạch Vương chỉ có 3 quân, thêm cho đủ 5
-/** Từ tầng 11 xen kẽ loài mới. Từ tầng 21 là yêu ma bậc hai, trừ tầng của Ma Tôn vì chưa có tranh bậc hai. */
+/** Từ tầng 11 xen kẽ loài mới. Từ tầng 21 là yêu ma bậc hai, trừ tầng của bốn trùm riêng vì chưa có tranh bậc hai. */
 export const towerEnemies = (floor: number, hard = 1) => {
   const st = towerStage(floor), fresh = floor >= 10 && floor % 2 === 1 && !st.boss
   return spawn(fresh ? raid(st) : st, towerLevel(floor), hard, floor >= 20 && floor % 10 !== 9)
@@ -1607,6 +1640,63 @@ export function towerBout(s: State, r: Rng = Math.random): Bout<Fought> | string
 export function fightTower(s: State, r: Rng = Math.random): Fought {
   const b = towerBout(s, r)
   return typeof b === 'string' ? { error: b, index: s.tower } : resolve(b, r)
+}
+
+// ---------- Đại Hội ----------
+export const MEET_STAGE = 5, MEET_ROUNDS = 5
+/** Tuần bắt đầu từ thứ Hai; 1/1/1970 là thứ Năm nên cộng 3. */
+export function weekOf(now: number): number {
+  const d = new Date(now)
+  return Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5 + 3) / 7)
+}
+/** join: d có được vào đội đang có những người này không. */
+export interface Rule { id: RuleId; name: string; desc: string; join(team: Disciple[], d: Disciple): boolean }
+export const RULES: Rule[] = [
+  { id: 'ba', name: 'Tam Anh', desc: 'Mỗi bên chỉ ra ba người. Ban tổ chức thiếu ghế.', join: t => t.length < 3 },
+  { id: 'khongy', name: 'Y Tu nghỉ phép', desc: 'Không được dùng Y Tu. Cả giới Y Tu đi dưỡng sinh tập thể.', join: (_, d) => d.role !== 'y' },
+  { id: 'khongthe', name: 'Cấm đỡ hộ', desc: 'Không được dùng Thể Tu. Khán giả phàn nàn là toàn nghe tiếng khiên.', join: (_, d) => d.role !== 'the' },
+  { id: 'nguhanh', name: 'Ngũ sắc', desc: 'Không ai được trùng hệ với ai. Cho hợp màu cờ.', join: (t, d) => t.every(x => x.element !== d.element) },
+  { id: 'bonvai', name: 'Mỗi nghề một người', desc: 'Không ai được trùng vai với ai, nên nhiều nhất bốn người.', join: (t, d) => t.every(x => x.role !== d.role) },
+]
+export const RIVALS = ['Phái Ngủ Nướng', 'Liên Minh Nợ Cơm', 'Hội Mất Gà Toàn Quốc', 'Tông Tới Trễ', 'Ban Tổ Chức']
+/** Luật và địa thế xoay theo tuần nên hai tuần liền không trùng nhau. */
+export const meetRule = (week: number) => RULES[week % RULES.length]
+export const meetLand = (week: number) => COURTS[(3 * week) % COURTS.length]
+export const meetBlock = (rule: Rule, team: Disciple[]): Result => (team.every((d, i) => rule.join(team.slice(0, i), d)) ? null : `Đội hình phạm luật "${rule.name}"`)
+/** Năm vòng lấy năm ải khác nhau đã qua, mạnh dần quanh sức hiện tại. */
+export function meetEnemies(s: State, round = s.meet.won): Enemy[] {
+  const known = Math.min(s.stage, STAGES.length), index = (s.meet.week * 7 + round) % known, rule = meetRule(s.meet.week)
+  const peak = Math.max(STAGES[known - 1].level, towerLevel(Math.max(0, s.tower - 1)))
+  const foes = spawn(STAGES[index], peak + MEET_STEPS[round], hardness(s), index >= CORE)
+  return rule.id === 'ba' ? foes.slice(0, 3) : rule.id === 'bonvai' ? foes.slice(0, 4) : foes
+}
+const MEET_STEPS = [-2, -1.5, -1, -0.6, -0.2]
+/** Vòng cuối tặng thêm một pháp bảo và ba nguyên liệu. */
+export function meetReward(s: State, round: number): { stone: number; ore: number; exp: number; pill: number; rarity: number | null } {
+  const w = stageReward(s.stage)
+  return { stone: Math.round(w.stone * 0.3), ore: Math.round(w.ore * 0.3), exp: Math.round(w.exp * 0.3), pill: pouch(s), rarity: round === MEET_ROUNDS - 1 ? (s.stage >= 20 ? 4 : s.stage >= 10 ? 3 : 2) : null }
+}
+export function meetBout(s: State, r: Rng = Math.random): Bout<Fought> | string {
+  const index = s.meet.won, { week } = s.meet
+  if (s.stage < MEET_STAGE) return `Vượt ải ${MEET_STAGE} mới được mời`
+  if (index >= MEET_ROUNDS) return 'Tuần này đã vô địch rồi'
+  const block = meetBlock(meetRule(week), seated(s).flatMap(d => d ?? []))
+  if (block) return block
+  const w = meetReward(s, index)
+  return engage(s, meetEnemies(s), w, meetLand(week), result => {
+    if (result.win) {
+      // Đánh vắt qua nửa đêm Chủ Nhật thì vẫn tính cho tuần đã vào sân.
+      if (s.meet.week === week) s.meet.won = index + 1
+      s.pill += w.pill
+      if (w.rarity !== null) {
+        s.meet.cups++
+        s.artifacts.push(makeArtifact(s, r, w.rarity))
+        for (const m of rollMats(s, r, 3)) s.mats[m]++
+      }
+      addLog(s, w.rarity === null ? `Thắng ${RIVALS[index]} ở Đại Hội. Hai bên bắt tay, rồi cùng đi tìm chỗ bán nước.` : `Vô địch Đại Hội lần thứ ${s.meet.cups}. Cúp to quá, không lọt cửa Đại Điện.`)
+    } else addLog(s, `Thua ${RIVALS[index]} ở Đại Hội. Khán giả vỗ tay vì lịch sự.`)
+    return { error: null, result, index }
+  })
 }
 
 // ---------- Yêu Ma Công Sơn ----------
@@ -1857,6 +1947,46 @@ export function claimDaily(s: State, id: DailyId | 'chest', r: Rng = Math.random
   return null
 }
 
+// ---------- Bia Công Đức ----------
+const top = (s: State, by: (d: Disciple) => number) => Math.max(0, ...s.disciples.map(by))
+/** have đếm thẳng từ tông môn hiện tại, nên bản lưu cũ đủ điều kiện là nhận được ngay. steps là mốc của từng bậc. */
+export const FEATS: { id: FeatId; name: string; desc: string; steps: number[]; have(s: State): number }[] = [
+  { id: 'ai', name: 'Đi tìm con gà', desc: 'Vượt ải. Gà vẫn chưa thấy.', steps: [5, 10, 15, 20, 25], have: s => s.stage },
+  { id: 'sao', name: 'Hái sao trên trời', desc: 'Gom sao ở các ải.', steps: [15, 30, 50, 75], have: starCount },
+  { id: 'thap', name: 'Khách quen của tháp', desc: 'Vượt tầng Tháp Trấn Yêu. Bụi cây dưới tháp đã bẹp.', steps: [10, 25, 50, 80], have: s => s.tower },
+  { id: 'canh', name: 'Bị sét đánh quen rồi', desc: 'Có đệ tử đạt cấp cao.', steps: [7, 10, 16, 21], have: s => top(s, d => d.level) },
+  { id: 'dong', name: 'Nhà đông con', desc: 'Nuôi nhiều đệ tử cùng lúc. Gạo không phải lo, vì hết rồi.', steps: [8, 14, 22], have: s => s.disciples.length },
+  { id: 'lu', name: 'Ông mai bà mối', desc: 'Tác hợp đạo lữ.', steps: [1, 3], have: s => s.couples.length },
+  { id: 'tri', name: 'Hội bạn thân', desc: 'Có những cặp tri kỷ trong phái.', steps: [3, 10, 25], have: s => Object.values(s.bonds).filter(n => n >= FRIEND).length },
+  { id: 'can', name: 'Mắt nhìn người', desc: `Thu nhận đệ tử ${RARITIES[4].name}.`, steps: [1, 3, 6], have: s => s.disciples.filter(d => d.rarity >= 4).length },
+  { id: 'bao', name: 'Đồ nghề đủ cả', desc: `Sưu tầm pháp bảo và vũ khí ${RARITIES[4].name}.`, steps: [1, 5, 15], have: s => allGear(s).filter(x => x.item.rarity >= 4).length },
+  { id: 'su', name: 'Tre già măng mọc', desc: 'Tiễn đệ tử phi thăng.', steps: [1, 3, 5], have: s => s.ancestors.length },
+  { id: 'phap', name: 'Mọt sách', desc: 'Có đệ tử luyện nhiều công pháp tới tầng cao nhất.', steps: [1, 3], have: s => top(s, d => Object.values(d.arts).filter(n => n >= MAX_ART).length) },
+  { id: 'sung', name: 'Vườn thú nhỏ', desc: 'Nuôi đủ loài linh sủng khác nhau.', steps: [3, 5, 8], have: s => new Set([...s.spirits, ...s.disciples.map(d => d.spirit)].flatMap(x => x ? [x.kind] : [])).size },
+  { id: 'khien', name: 'Tường đồng vách sắt', desc: 'Xếp đội hình toàn Thể Tu. Đánh hơi lâu.', steps: [5], have: s => s.team.filter(id => find(s, id)?.role === 'the').length },
+  { id: 'giau', name: 'Tiền để làm gì', desc: 'Giữ nhiều linh thạch trong kho.', steps: [1e5, 1e7, 1e9], have: s => Math.floor(s.stone) },
+  { id: 'ngheo', name: 'Tiền đi đâu hết', desc: 'Tiêu sạch linh thạch, còn dưới 10 viên, khi đã qua ải 3.', steps: [1], have: s => +(s.stage >= 3 && s.stone < 10) },
+  { id: 'nha', name: 'Nghiện sửa nhà', desc: `Nâng công trình lên cấp ${MAX_BUILDING}.`, steps: [1, 3, 6], have: s => Object.values(s.buildings).filter(n => n >= MAX_BUILDING).length },
+]
+/** Bậc đang làm, null là đã nhận hết. */
+export const featStep = (s: State, f: (typeof FEATS)[number]): number | null => f.steps[s.feats[f.id] ?? 0] ?? null
+export const featsDue = (s: State) => FEATS.filter(f => { const need = featStep(s, f); return need !== null && f.have(s) >= need })
+/** Không tặng đan dược: đo rồi, tặng thì người chơi tới ải 20 nhanh gấp đôi. */
+export function featGift(s: State, id: FeatId): Loot {
+  const tier = (s.feats[id] ?? 0) + 1
+  return { stone: Math.round(stageReward(s.stage).stone * 0.2 * tier), herb: Math.round(15 * 1.35 ** s.stage) }
+}
+export function claimFeat(s: State, id: FeatId): Result {
+  const f = featsDue(s).find(f => f.id === id)
+  if (!f) return 'Chưa đủ công đức'
+  const w = featGift(s, id)
+  s.stone += w.stone ?? 0
+  s.herb += w.herb ?? 0
+  s.feats[id] = (s.feats[id] ?? 0) + 1
+  addLog(s, `Bia Công Đức khắc thêm một dòng: "${f.name}". Thợ khắc đòi trả theo chữ.`)
+  return null
+}
+
 // ---------- Phi thăng ----------
 export const ASCEND_LEVEL = 10
 export const HARDER = 0.15
@@ -1875,7 +2005,7 @@ export function ascendBlock(s: State, d: Disciple | undefined): Result {
   if (d.level < ASCEND_LEVEL) return `Cần tới ${REALMS[ASCEND_LEVEL]}`
   return isAway(s, d.id) ? AWAY : null
 }
-/** Ván mới sau khi một người phi thăng; chỉ mang theo tổ sư, truyện đã xem, chiến thư và việc hôm nay. Gọi ascendBlock trước. */
+/** Ván mới sau khi một người phi thăng; chỉ mang theo tổ sư, truyện đã xem, chiến thư và việc hôm nay, công đức và Đại Hội. Gọi ascendBlock trước. */
 export function ascend(s: State, d: Disciple, id: BoonId, r: Rng = Math.random): State {
   const { name, look, role, element, rarity } = d, next = newGame(s.last, r)
   next.ancestors = [...s.ancestors, { name, look, role, element, rarity, boon: id }]
@@ -1883,6 +2013,8 @@ export function ascend(s: State, d: Disciple, id: BoonId, r: Rng = Math.random):
   next.sect = s.sect
   next.duels = s.duels
   next.daily = s.daily
+  next.feats = s.feats
+  next.meet = s.meet
   next.manual = s.manual
   addLog(next, `Chân dung tổ sư ${name} được treo trong Đại Điện. Ân huệ ${BOONS[id].name} còn ấm như bánh mới ra lò.`)
   return next
@@ -1931,9 +2063,11 @@ export const ASCENSION = ENDING + 3
 /** Đoạn kết của phần hai */
 export const FINALE = ASCENSION + 1 + PART2 - CORE
 /** Chương đi trước một ải. Chương của phần sau nối vào cuối để mã các chương cũ trong bản lưu không đổi. */
-export const chapterOf = (stage: number) => (stage < CORE ? stage + 1 : stage < PART2 ? ASCENSION + 1 + stage - CORE : FINALE + 1 + stage - PART2)
+export const chapterOf = (stage: number) => (stage < CORE ? stage + 1 : stage < PART2 ? ASCENSION + 1 + stage - CORE : stage < PART3 ? FINALE + 1 + stage - PART2 : SEA_ENDING + 1 + stage - PART3)
 /** Đoạn kết của phần ba */
-export const SEA_ENDING = chapterOf(STAGES.length)
+export const SEA_ENDING = FINALE + 1 + PART3 - PART2
+/** Đoạn kết của phần bốn */
+export const HELL_ENDING = chapterOf(STAGES.length)
 /** Đoạn kết riêng đã mở mà chưa xem. */
 export const dueEnding = (s: State) => (s.stage >= CORE && s.side && !s.seen.includes(SIDE_ENDING[s.side]) ? SIDE_ENDING[s.side] : null)
 /** Hai người dẫn truyện: ưu tiên người trong đội hình. */
@@ -1944,6 +2078,19 @@ export function storyCast(s: State): [Disciple, Disciple | undefined] {
 }
 
 // ---------- Lưu ----------
+/** Đọc bản sao lưu người chơi đưa vào. Tệp có thể do người khác gửi, nên chữ lẫn mã trang thì từ chối, kẻo nó chạy khi hiện lên. */
+export function parseBackup(json: string): State | null {
+  const s = parseSave(json)
+  const clean = (v: unknown, key = ''): boolean => typeof v === 'string' ? !/[<>]/.test(v) && (key === 'text' || !v.includes('"'))
+    : !v || typeof v !== 'object' || Object.entries(v).every(([k, x]) => !/[<>"]/.test(k) && clean(x, k))
+  try {
+    if (!s || !clean(s) || s.disciples.some(d => !ROLES[d.role] || !ELEMENTS[d.element] || !REALMS[d.level])) return null
+    tick(structuredClone(s), s.last + 1000)
+    return s
+  } catch {
+    return null
+  }
+}
 export function parseSave(json: string): State | null {
   try {
     const s = JSON.parse(json)
@@ -1974,6 +2121,8 @@ export function parseSave(json: string): State | null {
     s.sect ??= 'Vô Ưu Tông'
     s.duels ??= []
     s.daily ??= newDaily(s.last)
+    s.feats ??= {}
+    s.meet ??= { week: weekOf(s.last), won: 0, cups: 0 }
     s.siege ??= null
     s.nextSiege ??= 600
     s.broken ??= {}
